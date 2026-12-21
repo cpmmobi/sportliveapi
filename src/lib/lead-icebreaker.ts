@@ -232,7 +232,7 @@ export function resolveBrandManager(sourceSite?: string): {
     return {
       brandName: 'SportStreamHD',
       managerName: 'Bibby',
-      email: 'bibby@sportstreamhd.com',
+      email: 'bibby@sportliveapi.com',
       telegram: 'smash_36',
     }
   }

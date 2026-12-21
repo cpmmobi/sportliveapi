@@ -24,14 +24,14 @@ interface BrandProfile {
 
 function resolveSenderBrand(fromEmail?: string): BrandProfile {
   const normalized = (fromEmail || '').trim().toLowerCase()
-  if (normalized.includes('sportstreamhd')) {
+  if (normalized.includes('sportstreamhd') || normalized.startsWith('bibby@')) {
     return {
       brandName: 'SportStreamHD',
       brandUpper: 'SPORTSTREAMHD',
       managerName: 'Bibby',
       tgHandle: 'smash_36',
       tgUrl: 'https://t.me/smash_36',
-      email: normalized || 'bibby@sportstreamhd.com',
+      email: normalized || 'bibby@sportliveapi.com',
       siteUrl: 'https://www.sportstreamhd.com',
       docsUrl: () => 'https://www.sportstreamhd.com/api-console',
       accent: '#0066CC',

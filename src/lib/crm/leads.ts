@@ -267,6 +267,12 @@ function cleanSite(value: unknown) {
   }
 }
 
+function canonicalOwner(owner?: string) {
+  const value = (owner || '').trim().toLowerCase()
+  if (value === 'bibby@sportstreamhd.com') return 'bibby@sportliveapi.com'
+  return value
+}
+
 function defaultOwner(sourceSite?: string) {
   if (sourceSite && sourceSite.toLowerCase().includes('sportstreamhd')) {
     return resolveBrandManager(sourceSite).email
@@ -430,7 +436,7 @@ function normalizeLead(raw: Lead & { status?: string; quoteState?: string }): Le
     quoteState,
     dealState,
     lostReason,
-    owner: raw.owner || defaultOwner(src.sourceSite),
+    owner: canonicalOwner(raw.owner) || defaultOwner(src.sourceSite),
     monthlyFee: raw.monthlyFee || '',
     payCadence,
     lastFollowUpAt: lastFollowUpAt({ events: Array.isArray(raw.events) ? raw.events : [] }),
@@ -606,7 +612,7 @@ export function saveIncomingLeadWithAttribution(input: IncomingLeadInput): Promi
       const ownerSite = existing.sourceSite || 'sportliveapi.com'
       const crossSite = submittedSite !== ownerSite
       const matchedLabel = MATCH_LABEL[matchedBy]
-      const attributedOwner = existing.owner || defaultOwner(ownerSite)
+      const attributedOwner = canonicalOwner(existing.owner) || defaultOwner(ownerSite)
 
       // 补充新的 IP（去重保留最多 10 个）
       const nextIps = new Set(leadAllIps(existing))
@@ -742,7 +748,7 @@ export function saveIncomingLeadWithAttribution(input: IncomingLeadInput): Promi
       quoteState: 'unquoted',
       dealState: 'pending',
       lostReason: '',
-      owner: (input.owner || '').trim().toLowerCase() || defaultOwner(submittedSite),
+      owner: canonicalOwner(input.owner) || defaultOwner(submittedSite),
       monthlyFee: '',
       payCadence: '',
       lastFollowUpAt: '',
@@ -877,7 +883,7 @@ export function updateCrmLead(id: string, patch: LeadPatch) {
     }
 
     if (patch.owner !== undefined) {
-      const owner = patch.owner.trim().toLowerCase().slice(0, 80)
+      const owner = canonicalOwner(patch.owner).slice(0, 80)
       if (owner && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(owner)) return { error: 'invalid' as const }
       if (owner && owner !== lead.owner) {
         pushEvent(lead, 'status', `负责销售改为 ${owner}`)

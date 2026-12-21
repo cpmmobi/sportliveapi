@@ -40,7 +40,7 @@ function resolveSmtpConfig(fromEmail: string): SmtpAccountConfig | null {
   const target = fromEmail.trim().toLowerCase()
   if (!target) return null
 
-  // 1. JSON 映射：QUOTE_SMTP_ACCOUNTS_JSON={"bibby@sportstreamhd.com":{"host":"...","port":465,"user":"...","pass":"...","displayName":"Bibby"}}
+  // 1. JSON 映射：QUOTE_SMTP_ACCOUNTS_JSON={"bibby@sportliveapi.com":{"host":"...","port":465,"user":"...","pass":"...","displayName":"Bibby"}}
   const rawMap = (process.env.QUOTE_SMTP_ACCOUNTS_JSON || '').trim()
   if (rawMap) {
     try {

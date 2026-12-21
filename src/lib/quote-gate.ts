@@ -91,7 +91,7 @@ function parseConfiguredAccounts(): StoredAccount[] {
     }
   }
 
-  // 3. 简写格式多销售账号：CRM_SALES_ACCOUNTS="elon@sportliveapi.com:pass1,bibby@sportstreamhd.com:pass2"
+  // 3. 简写格式多销售账号：CRM_SALES_ACCOUNTS="elon@sportliveapi.com:pass1,bibby@sportliveapi.com:pass2"
   //    也支持 "elon:pass1:elon@sportliveapi.com" 或 "boss:pass:admin"
   const rawShort = (process.env.CRM_SALES_ACCOUNTS || '').trim()
   if (rawShort) {
@@ -220,8 +220,12 @@ export function quoteRequestAllowed(request: NextRequest) {
 
 export function canAccessLead(session: QuoteUser, leadOwner: string) {
   if (session.role === 'admin') return true
-  const mine = session.email.trim().toLowerCase()
-  const owner = (leadOwner || '').trim().toLowerCase()
+  const canonical = (value: string) => {
+    const email = value.trim().toLowerCase()
+    return email === 'bibby@sportstreamhd.com' ? 'bibby@sportliveapi.com' : email
+  }
+  const mine = canonical(session.email)
+  const owner = canonical(leadOwner || '')
   return Boolean(mine && owner && mine === owner)
 }
 
