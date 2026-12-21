@@ -2,8 +2,8 @@ import fs from 'fs'
 import path from 'path'
 import { NextRequest, NextResponse } from 'next/server'
 import {
+  authenticateQuoteUser,
   clearQuoteSession,
-  quoteCredentialsMatch,
   quoteGateConfigured,
   quoteRequestAllowed,
   withQuoteSession,
@@ -20,7 +20,28 @@ function pageHeaders() {
   }
 }
 
-function loginPage(error: string) {
+function safeNext(value: string | null) {
+  const raw = String(value || '').trim()
+  if (raw === '/private/leads' || raw.startsWith('/private/leads?')) {
+    return raw.split('#')[0]
+  }
+  if (raw.startsWith('/private/quote')) {
+    try {
+      const url = new URL(raw, 'http://local')
+      const lead = url.searchParams.get('lead') || ''
+      if (url.pathname === '/private/quote' && /^SLA-\d{4}-[a-z0-9]{4}$/.test(lead)) {
+        const action = url.searchParams.get('action') === 'verify' ? '&action=verify' : ''
+        return `/private/quote?lead=${encodeURIComponent(lead)}${action}`
+      }
+    } catch {
+      return '/private/leads'
+    }
+  }
+  return '/private/leads'
+}
+
+function loginPage(error: string, nextPath = '/private/leads') {
+  const next = safeNext(nextPath)
   const notice = error
     ? `<p class="error">${error}</p>`
     : '<p class="hint">仅供 SportLiveAPI 内部使用。</p>'
@@ -30,7 +51,7 @@ function loginPage(error: string) {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow, noarchive" />
-  <title>报价后台 · SportLiveAPI</title>
+  <title>CRM 后台 · SportLiveAPI</title>
   <style>
     body { margin:0; min-height:100vh; display:grid; place-items:center; background:#F3EEEF; color:#141414; font-family:Inter,"PingFang SC","Noto Sans SC",sans-serif; }
     form { width:min(420px, calc(100% - 32px)); background:#fff; border:2px solid #141414; box-shadow:8px 8px 0 0 #141414; }
@@ -51,8 +72,9 @@ function loginPage(error: string) {
     <div class="bar"></div>
     <div class="pad">
       <p class="brand">SPORTLIVE API</p>
-      <h1>报价后台</h1>
+      <h1>CRM 后台</h1>
       ${notice}
+      <input type="hidden" name="next" value="${next}" />
       <label for="account">账号</label>
       <input id="account" name="account" autocomplete="username" required />
       <label for="password">密码</label>
@@ -83,7 +105,11 @@ export function GET(request: NextRequest) {
     return new NextResponse(loginPage('登录账号还没配置。'), { status: 503, headers: pageHeaders() })
   }
   if (!quoteRequestAllowed(request)) {
-    return new NextResponse(loginPage(''), { headers: pageHeaders() })
+    const lead = request.nextUrl.searchParams.get('lead') || ''
+    const action = request.nextUrl.searchParams.get('action') === 'verify' ? '&action=verify' : ''
+    const next = request.nextUrl.searchParams.get('next')
+      || (lead ? `/private/quote?lead=${encodeURIComponent(lead)}${action}` : '/private/leads')
+    return new NextResponse(loginPage('', next), { headers: pageHeaders() })
   }
   return new NextResponse(builderPage(), { headers: pageHeaders() })
 }
@@ -95,11 +121,13 @@ export async function POST(request: NextRequest) {
   const form = await request.formData()
   const account = String(form.get('account') || '').trim()
   const password = String(form.get('password') || '')
-  if (!quoteCredentialsMatch(account, password)) {
-    return new NextResponse(loginPage('账号或密码不正确。'), { status: 401, headers: pageHeaders() })
+  const next = safeNext(String(form.get('next') || ''))
+  const user = authenticateQuoteUser(account, password)
+  if (!user) {
+    return new NextResponse(loginPage('账号或密码不正确。', next), { status: 401, headers: pageHeaders() })
   }
-  const response = NextResponse.redirect(new URL('/private/quote', request.url), 303)
+  const response = NextResponse.redirect(new URL(next, request.url), 303)
   response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive')
   response.headers.set('Cache-Control', 'private, no-store')
-  return withQuoteSession(response, request, account)
+  return withQuoteSession(response, request, user)
 }

@@ -7,7 +7,7 @@
     :root { --ink:#141414; --paper:#F3EEEF; --tint:#FFF1F7; --pink:#FC0078; --muted:#5E5E5E; --line:#E7E7E7; }
     * { box-sizing: border-box; }
     body { margin:0; background:var(--paper); color:var(--ink); font-family:Inter,"PingFang SC","Noto Sans SC",sans-serif; }
-    .app { display:grid; grid-template-columns:340px 1fr; min-height:100vh; }
+    .app { display:grid; grid-template-columns:380px 1fr; min-height:100vh; }
     form { padding:20px; border-right:2px solid var(--ink); background:#fff; }
     form h1 { margin:0 0 4px; font-size:20px; }
     form p { margin:0 0 16px; color:var(--muted); font-size:12px; line-height:1.5; }
@@ -16,7 +16,14 @@
     .checks { display:flex; flex-direction:column; gap:6px; font-size:13px; }
     .sports { display:flex; flex-wrap:wrap; gap:6px; }
     .sports label { margin:0; font-weight:600; font-size:12px; border:1px solid var(--line); padding:4px 8px; }
+    .price-box { margin-top:14px; padding-top:4px; border-top:1px solid var(--line); }
+    .price-box h2 { margin:12px 0 4px; font-size:13px; }
+    .price-box .hint { margin:0 0 8px; }
+    .price-row { display:grid; grid-template-columns:1fr 92px; gap:8px; align-items:center; margin:6px 0; font-size:12px; font-weight:700; }
+    .price-row[hidden], .price-box[hidden] { display:none; }
+    .price-row input { padding:6px; }
     button { margin-top:14px; border:2px solid var(--ink); background:var(--ink); color:#fff; padding:8px 10px; font:inherit; font-size:12px; cursor:pointer; }
+    .price-box button { margin-top:10px; background:#fff; color:var(--ink); }
     .preview { padding:24px; }
     .page { width:210mm; margin:0 auto; background:#fff; border:2px solid var(--ink); box-shadow:8px 8px 0 0 var(--ink); }
     .bar { height:8px; background:var(--pink); }
@@ -53,7 +60,7 @@
   <div class="app">
     <form id="form">
       <h1>填写线索</h1>
-      <p>改任何一项，右边的报价单会立刻重算。只选频道或只选 OBS 时，不出现另外两块产品的价格。</p>
+      <p>改任何一项，右边的报价单会立刻重算。只选频道或只选 OBS 时，不出现另外两块产品的价格。销售可以改单价和月费，发出去的 PDF 用改后的价格。</p>
       <label>报价单语言</label>
       <select id="locale">
         <option value="zh">简体中文</option>
@@ -65,9 +72,9 @@
       <select id="sales"></select>
       <p id="sendStatus">用所选销售邮箱发送说明信，并将报价单作为 PDF 附件发出。</p>
       <label>客户邮箱</label>
-      <input id="email" type="text" value="liveyu0507@gmail.com" />
+      <input id="email" type="text" value="" placeholder="从线索带入，或手动填写" />
       <label>联系方式</label>
-      <input id="contact" type="text" value="Telegram @HS567UP" />
+      <input id="contact" type="text" value="" placeholder="Telegram / WhatsApp" />
       <label>意向产品</label>
       <div class="checks">
         <label><input type="checkbox" name="product" value="streams" /> 赛事直播线路</label>
@@ -85,12 +92,30 @@
         <label>OBS 人数</label>
         <input id="seats" type="number" min="1" value="5" />
       </div>
+      <div class="price-box" id="priceBox">
+        <h2>价格（销售可改）</h2>
+        <p class="hint">默认是目录价。改完右边立刻重算，下载和发送都用改后的价格。</p>
+        <div id="sportPrices"></div>
+        <div class="price-row" id="channelPriceRow">
+          <span>频道月费</span>
+          <input id="channelPrice" type="number" min="0" step="1" value="1600" />
+        </div>
+        <div class="price-row" id="obsPriceRow">
+          <span>OBS 单价 / 人</span>
+          <input id="obsUnit" type="number" min="0" step="1" value="100" />
+        </div>
+        <div class="price-row">
+          <span>月付合计</span>
+          <input id="monthlyOverride" type="number" min="0" step="1" placeholder="自动" />
+        </div>
+        <p class="hint">月付合计留空时，按满额折扣自动计算。填写后按这个金额报价，季付、半年付仍按该月费折算。</p>
+        <button type="button" id="resetPrices">恢复目录价</button>
+      </div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;">
-        <button type="button" id="send">发送报价单</button>
-        <button type="button" id="askDetails" style="background:#fff;color:var(--ink);">请客户补充资料</button>
+        <button type="button" id="send">发送报价</button>
+        <button type="button" id="askDetails" style="background:#fff;color:var(--ink);">请客户核实站点</button>
         <button type="button" id="downloadPdf" style="background:#fff;color:var(--ink);">下载 PDF</button>
-        <button type="button" id="sample" style="background:#fff;color:var(--ink);">填入这条频道线索</button>
-        <a id="logout" href="/private/quote?logout=1" hidden style="margin-top:14px;align-self:center;color:#141414;font-size:12px;font-weight:700;">退出登录</a>
+        <a id="leadsLink" href="/private/leads" hidden style="margin-top:14px;align-self:center;color:#141414;font-size:12px;font-weight:700;">返回 CRM</a>
       </div>
     </form>
     <div class="preview"><div id="sheet"></div></div>
@@ -122,7 +147,7 @@
         lines: '赛事直播线路', sport: '球类', monthly: '月费 (USD)', selected: '已选合计',
         channels: '全球体育频道', item: '项目', detail: '说明', channelName: '100+ 体育频道',
         obs: 'OBS 直播流机器人', included: '赠送席位', includedNote: '足球赛事线路附赠',
-        extra: '增购席位', extraNote: '超出赠送名额，100 美元 / 人', seats: '主播席位', seatNote: '100 美元 / 人，3 人起',
+        extra: '增购席位', extraNote: '超出赠送名额', seats: '主播席位', seatNote: '3 人起',
         empty: '请至少选择一项产品。', per: ' / 月',
         totalCopy: '产品按月计价。季付、半年付的折算写在下面。<br />support@sportliveapi.com',
         totalLabel: '月付合计', pay: '付款节奏', plan: '节奏', due: '应付 (USD)', equiv: '折算月费',
@@ -136,7 +161,7 @@
         lines: '賽事直播線路', sport: '球類', monthly: '月費 (USD)', selected: '已選合計',
         channels: '全球體育頻道', item: '項目', detail: '說明', channelName: '100+ 體育頻道',
         obs: 'OBS 直播流機器人', included: '贈送席位', includedNote: '足球賽事線路附贈',
-        extra: '增購席位', extraNote: '超出贈送名額，100 美元 / 人', seats: '主播席位', seatNote: '100 美元 / 人，3 人起',
+        extra: '增購席位', extraNote: '超出贈送名額', seats: '主播席位', seatNote: '3 人起',
         empty: '請至少選擇一項產品。', per: ' / 月',
         totalCopy: '產品按月計價。季付、半年付的折算寫在下面。<br />support@sportliveapi.com',
         totalLabel: '月付合計', pay: '付款節奏', plan: '節奏', due: '應付 (USD)', equiv: '折算月費',
@@ -150,7 +175,7 @@
         lines: 'Live Match Lines', sport: 'Sport', monthly: 'Monthly (USD)', selected: 'Selected total',
         channels: 'Global Sports Channels', item: 'Item', detail: 'Details', channelName: '100+ sports channels',
         obs: 'OBS Streaming Bot', included: 'Included seats', includedNote: 'Included with football match lines',
-        extra: 'Extra seats', extraNote: 'Beyond the included seats, $100 per person', seats: 'Seats', seatNote: '$100 per person, minimum 3',
+        extra: 'Extra seats', extraNote: 'Beyond the included seats', seats: 'Seats', seatNote: 'Minimum 3',
         empty: 'Select at least one product.', per: ' / mo',
         totalCopy: 'Prices are monthly. Quarterly and half-year amounts are below.<br />support@sportliveapi.com',
         totalLabel: 'Monthly total', pay: 'Payment', plan: 'Plan', due: 'Due (USD)', equiv: 'Per month',
@@ -183,10 +208,17 @@
     const ON_REQUEST = new Set(['american', 'rugby', 'afl'])
     const money = (n) => n.toLocaleString('en-US')
     const sportsEl = document.getElementById('sports')
-    SPORTS.forEach(([id]) => {
+    const sportPricesEl = document.getElementById('sportPrices')
+    SPORTS.forEach(([id, price]) => {
       const label = document.createElement('label')
       label.innerHTML = `<input type="checkbox" name="sport" value="${id}" /> ${SPORT_NAME[id][0]}`
       sportsEl.appendChild(label)
+      const row = document.createElement('div')
+      row.className = 'price-row'
+      row.dataset.sportPrice = id
+      row.hidden = true
+      row.innerHTML = `<span>${SPORT_NAME[id][0]}月费</span><input type="number" min="0" step="1" data-price-sport="${id}" value="${price}" />`
+      sportPricesEl.appendChild(row)
     })
 
     function selected(name) {
@@ -200,7 +232,64 @@
       return [1, 0]
     }
 
-    function channelNote(lang, legacy, bundle) {
+    function catalogSportPrice(id) {
+      const hit = SPORTS.find(([sport]) => sport === id)
+      return hit ? hit[1] : 0
+    }
+
+    function readMoney(input, fallback) {
+      const raw = String((input && input.value) || '').trim()
+      if (!raw) return fallback
+      const n = Number(raw)
+      return Number.isFinite(n) && n >= 0 ? n : fallback
+    }
+
+    function sportPrice(id) {
+      return readMoney(document.querySelector(`[data-price-sport="${id}"]`), catalogSportPrice(id))
+    }
+
+    function defaultChannelFee(legacy) {
+      return legacy ? 800 : 1600
+    }
+
+    function channelFeeValue(legacy) {
+      return readMoney(document.getElementById('channelPrice'), defaultChannelFee(legacy))
+    }
+
+    function obsUnitPrice() {
+      return readMoney(document.getElementById('obsUnit'), 100)
+    }
+
+    function monthlyOverrideValue() {
+      const raw = String(document.getElementById('monthlyOverride').value || '').trim()
+      if (!raw) return null
+      const n = Number(raw)
+      return Number.isFinite(n) && n >= 0 ? Math.round(n) : null
+    }
+
+    function seatNote(lang, unit, gift) {
+      if (lang === 'en') {
+        return gift
+          ? `Beyond the included seats, $${money(unit)} per person`
+          : `$${money(unit)} per person, minimum 3`
+      }
+      if (lang === 'zh-TW') {
+        return gift
+          ? `超出贈送名額，${money(unit)} 美元 / 人`
+          : `${money(unit)} 美元 / 人，3 人起`
+      }
+      return gift
+        ? `超出赠送名额，${money(unit)} 美元 / 人`
+        : `${money(unit)} 美元 / 人，3 人起`
+    }
+
+    function channelNote(lang, legacy, bundle, channelFee) {
+      const catalogFee = defaultChannelFee(legacy)
+      if (channelFee !== catalogFee) {
+        if (lang === 'en') return `Quoted at $${money(channelFee)}.`
+        if (lang === 'zh-TW') return `本單按 ${money(channelFee)} 美元報價。`
+        return `本单按 ${money(channelFee)} 美元报价。`
+      }
       if (!legacy) {
         if (lang === 'en') return 'Standard price, $1,600.'
         if (lang === 'zh-TW') return '標準價 1,600 美元。'
@@ -220,7 +309,12 @@
       return `原价 1,600 美元。${why}，频道按增购价。`
     }
 
-    function offerLine(lang, catalog, rate, monthly) {
+    function offerLine(lang, catalog, rate, monthly, custom) {
+      if (custom) {
+        if (lang === 'en') return `This quote lists at $${money(catalog)}. The monthly fee is set to $${money(monthly)}.`
+        if (lang === 'zh-TW') return `本次原價 ${money(catalog)} 美元，月費按 ${money(monthly)} 美元報價。`
+        return `本次原价 ${money(catalog)} 美元，月费按 ${money(monthly)} 美元报价。`
+      }
       const off = COPY[lang].off[rate]
       if (lang === 'en') {
         return rate < 1
@@ -244,7 +338,7 @@
       const obs = products.includes('obs')
       const picked = selected('sport')
       const lines = SPORTS.filter(([id]) => picked.includes(id))
-      const listSum = lines.reduce((sum, item) => sum + item[1], 0)
+      const listSum = lines.reduce((sum, item) => sum + sportPrice(item[0]), 0)
       const bundle = streams && picked.includes('football') && picked.includes('basketball')
       const legacyInput = document.getElementById('legacy')
       if (bundle) {
@@ -259,15 +353,22 @@
         legacyInput.disabled = false
       }
       const legacy = legacyInput.checked
-      const channelFee = legacy ? 800 : 1600
+      const channelInput = document.getElementById('channelPrice')
+      if (channelInput.dataset.touched !== '1') {
+        channelInput.value = String(defaultChannelFee(legacy))
+      }
+      const channelFee = channelFeeValue(legacy)
       const gift = streams && picked.includes('football') ? 3 : 0
       let seats = Math.max(1, Number(document.getElementById('seats').value) || 1)
       if (obs && !gift) seats = Math.max(3, seats)
       const paidSeats = obs ? Math.max(0, seats - gift) : 0
-      const obsFee = paidSeats * 100
+      const obsUnit = obsUnitPrice()
+      const obsFee = paidSeats * obsUnit
       const catalog = (streams ? listSum : 0) + (iptv ? channelFee : 0) + (obs ? obsFee : 0)
       const [rate] = tier(streams ? catalog : 0)
-      const monthly = Math.round(catalog * rate)
+      const autoMonthly = Math.round(catalog * rate)
+      const customMonthly = monthlyOverrideValue()
+      const monthly = customMonthly == null ? autoMonthly : customMonthly
       const quarterMonthly = Math.round(monthly * 0.9)
       const halfMonthly = Math.round(monthly * 0.8)
       const lang = document.getElementById('locale').value
@@ -279,12 +380,18 @@
       document.getElementById('sportBox').hidden = !streams
       document.getElementById('channelBox').hidden = !iptv
       document.getElementById('obsBox').hidden = !obs
+      document.getElementById('priceBox').hidden = !products.length
+      document.getElementById('channelPriceRow').hidden = !iptv
+      document.getElementById('obsPriceRow').hidden = !obs
+      document.querySelectorAll('[data-sport-price]').forEach((row) => {
+        row.hidden = !streams || !picked.includes(row.dataset.sportPrice)
+      })
 
       const blocks = []
       if (streams) {
-        const rows = SPORTS.filter(([id]) => !ON_REQUEST.has(id) || picked.includes(id)).map(([id, price]) => {
+        const rows = SPORTS.filter(([id]) => !ON_REQUEST.has(id) || picked.includes(id)).map(([id]) => {
           const on = picked.includes(id)
-          return `<tr class="${on ? 'picked' : ''}"><td class="tick">${on ? '✓' : ''}</td><td>${nameOf(id)}</td><td class="num">${money(price)}</td></tr>`
+          return `<tr class="${on ? 'picked' : ''}"><td class="tick">${on ? '✓' : ''}</td><td>${nameOf(id)}</td><td class="num">${money(sportPrice(id))}</td></tr>`
         }).join('')
         const totalRow = listSum > 0 ? `<tr><td></td><td>${L.selected}</td><td class="num">${money(listSum)}</td></tr>` : ''
         blocks.push(`
@@ -296,18 +403,22 @@
         blocks.push(`
           <h3><em>02</em>${L.channels}</h3>
           <table><thead><tr><th>${L.item}</th><th>${L.detail}</th><th class="num">${L.monthly}</th></tr></thead>
-          <tbody><tr><td>${L.channelName}</td><td>${channelNote(lang, legacy, bundle)}</td><td class="num">${money(channelFee)}</td></tr></tbody></table>`)
+          <tbody><tr><td>${L.channelName}</td><td>${channelNote(lang, legacy, bundle, channelFee)}</td><td class="num">${money(channelFee)}</td></tr></tbody></table>`)
       }
       if (obs) {
         const rows = []
         if (gift) rows.push(`<tr><td>${L.included} × ${gift}</td><td>${L.includedNote}</td><td class="num">0</td></tr>`)
-        rows.push(`<tr><td>${gift ? L.extra : L.seats} × ${paidSeats}</td><td>${gift ? L.extraNote : L.seatNote}</td><td class="num">${money(obsFee)}</td></tr>`)
+        rows.push(`<tr><td>${gift ? L.extra : L.seats} × ${paidSeats}</td><td>${seatNote(lang, obsUnit, gift)}</td><td class="num">${money(obsFee)}</td></tr>`)
         blocks.push(`
           <h3><em>03</em>${L.obs}</h3>
           <table><thead><tr><th>${L.item}</th><th>${L.detail}</th><th class="num">${L.monthly}</th></tr></thead><tbody>${rows.join('')}</tbody></table>`)
       }
       if (!blocks.length) blocks.push(`<p class="note">${L.empty}</p>`)
-      const offer = streams ? `<p class="quiet">${L.tiers}${offerLine(lang, catalog, rate, monthly)}</p>` : ''
+      const offer = streams
+        ? `<p class="quiet">${customMonthly == null ? L.tiers : ''}${offerLine(lang, catalog, rate, monthly, customMonthly != null)}</p>`
+        : customMonthly != null
+          ? `<p class="quiet">${offerLine(lang, catalog, rate, monthly, true)}</p>`
+          : ''
 
       document.getElementById('mailPreviewNote').textContent =
         lang === 'en'
@@ -343,17 +454,22 @@
         </div></article>`
     }
 
-    document.getElementById('form').addEventListener('input', render)
-    document.getElementById('form').addEventListener('change', render)
-    document.getElementById('sample').addEventListener('click', () => {
-      document.getElementById('email').value = 'liveyu0507@gmail.com'
-      document.getElementById('contact').value = 'Telegram @HS567UP'
-      document.querySelectorAll('input[name="product"]').forEach((el) => { el.checked = el.value === 'iptv' })
-      document.querySelectorAll('input[name="sport"]').forEach((el) => { el.checked = false })
-      document.getElementById('legacy').checked = false
+    document.getElementById('channelPrice').addEventListener('input', () => {
+      document.getElementById('channelPrice').dataset.touched = '1'
+    })
+    document.getElementById('resetPrices').addEventListener('click', () => {
+      SPORTS.forEach(([id, price]) => {
+        const input = document.querySelector(`[data-price-sport="${id}"]`)
+        if (input) input.value = String(price)
+      })
+      const channelInput = document.getElementById('channelPrice')
+      channelInput.dataset.touched = ''
+      document.getElementById('obsUnit').value = '100'
+      document.getElementById('monthlyOverride').value = ''
       render()
     })
-
+    document.getElementById('form').addEventListener('input', render)
+    document.getElementById('form').addEventListener('change', render)
     const siteOrigin = location.port === '8765' ? 'http://127.0.0.1:3000' : ''
     const quoteApi = `${siteOrigin}/api/quote`
     const sendStatus = document.getElementById('sendStatus')
@@ -485,17 +601,19 @@
         return
       }
       button.disabled = true
-      sendStatus.textContent = '正在发送补充资料邮件...'
+      sendStatus.textContent = '正在发送核实站点邮件...'
       const lang = document.getElementById('locale').value
       try {
         const response = await fetch(quoteApi, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ from, to, locale: lang, kind: 'details' }),
+          body: JSON.stringify({ from, to, locale: lang, kind: 'details', leadId: currentLeadId() }),
         })
         const data = await response.json()
         sendStatus.textContent = data.sent
-          ? `已用 ${from} 向 ${to} 发送补充信息邮件`
+          ? `已用 ${from} 向 ${to} 发送核实站点邮件`
+          : data.error === 'grade_blocked'
+            ? '这类线索先不发这封邮件'
           : data.error === 'missing_smtp'
             ? 'Elon 邮箱的发信账号还没配好'
             : data.error === 'sender_mismatch'
@@ -532,11 +650,13 @@
         const response = await fetch(quoteApi, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ from, to, locale: lang, pdfBase64 }),
+          body: JSON.stringify({ from, to, locale: lang, pdfBase64, leadId: currentLeadId() }),
         })
         const data = await response.json()
         sendStatus.textContent = data.sent
           ? `已用 ${from} 发给 ${to}（附件 ${data.filename} · 文档 ${data.docsUrl}）`
+          : data.error === 'grade_blocked'
+            ? '这类线索先不发报价单'
           : data.error === 'missing_smtp'
             ? 'Elon 邮箱的发信账号还没配好'
             : data.error === 'sender_mismatch'
@@ -551,9 +671,64 @@
       }
     })
 
-    if (location.pathname.startsWith('/private')) document.getElementById('logout').hidden = false
-    loadSales()
-    render()
+    function currentLeadId() {
+      return new URLSearchParams(location.search).get('lead') || ''
+    }
+
+    async function loadLead() {
+      const id = currentLeadId()
+      if (!id) return
+      try {
+        const response = await fetch(`${siteOrigin}/api/leads/${encodeURIComponent(id)}`)
+        if (!response.ok) return
+        const lead = await response.json()
+        document.getElementById('email').value = lead.email || ''
+        document.getElementById('contact').value = lead.contact || ''
+        if (lead.owner) {
+          const salesSelect = document.getElementById('sales')
+          const hasOption = [...salesSelect.options].some((opt) => opt.value === lead.owner)
+          if (hasOption) salesSelect.value = lead.owner
+        }
+        if (lead.locale === 'zh' || lead.locale === 'zh-TW' || lead.locale === 'en') {
+          document.getElementById('locale').value = lead.locale
+        }
+        const productMap = { website_app: 'streams', iptv: 'iptv', obs_streaming: 'obs' }
+        const sportMap = {
+          football: 'football', basketball: 'basketball', esports: 'esports', baseball: 'baseball',
+          cricket: 'cricket', tennis: 'tennis', snooker: 'snooker', hockey: 'hockey',
+          american_football: 'american', rugby: 'rugby', motorsport: 'f1', combat_wrestling: 'combat'
+        }
+        const products = new Set((lead.products || []).map((id) => productMap[id]).filter(Boolean))
+        if (products.size) {
+          document.querySelectorAll('input[name="product"]').forEach((el) => { el.checked = products.has(el.value) })
+        }
+        const sports = new Set((lead.sports || []).map((id) => sportMap[id] || id))
+        document.querySelectorAll('input[name="sport"]').forEach((el) => { el.checked = sports.has(el.value) })
+        const seats = { '1': 1, '2-5': 3, '6-15': 8, '15+': 15 }[lead.streamerType]
+        if (seats) document.getElementById('seats').value = String(seats)
+        if (lead.grade === 'C') {
+          document.getElementById('send').hidden = true
+          document.getElementById('askDetails').hidden = true
+          sendStatus.textContent = 'C 类先等对方回复确认信。'
+        } else if (lead.grade !== 'A') {
+          document.getElementById('send').hidden = true
+          sendStatus.textContent = new URLSearchParams(location.search).get('action') === 'verify'
+            ? '客户邮箱、联系方式和语言已带入。这类线索先不发报价，确认后点击「请客户核实站点」。'
+            : '这类线索先不发报价单。右边可以看价格，发出去要等升成 A 类。'
+        } else if (new URLSearchParams(location.search).get('action') === 'verify') {
+          sendStatus.textContent = '客户邮箱、联系方式和语言已带入。确认后点击「请客户核实站点」。'
+        } else {
+          sendStatus.textContent = '客户邮箱、联系方式和语言已带入。确认报价内容后点击「发送报价」。'
+        }
+      } catch {
+        sendStatus.textContent = '这条线索没读到，报价单仍可手动填写。'
+      }
+    }
+
+    if (location.pathname.startsWith('/private')) {
+      document.getElementById('leadsLink').hidden = false
+    }
+    loadSales().then(loadLead).then(render)
   </script>
 </body>
 </html>

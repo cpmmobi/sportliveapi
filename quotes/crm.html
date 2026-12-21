@@ -1,0 +1,1527 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CRM · SportLiveAPI</title>
+  <style>
+    :root {
+      --pink:#FC0078;
+      --ink:#141414;
+      --paper:#F4F1F2;
+      --muted:#5E5E5E;
+      --line:#E6E0E2;
+      --ok-bg:#EAF7EF;
+      --ok-fg:#156A3A;
+      --warn-bg:#FFF5E0;
+      --warn-fg:#8F5700;
+      --soft-bg:#F2EFF0;
+      --soft-fg:#525252;
+      --pink-bg:#FFF0F7;
+      --blue-bg:#EEF4FF;
+      --blue-fg:#1D4ED8;
+    }
+    * { box-sizing:border-box; }
+    html, body { height:100%; }
+    body { margin:0; background:var(--paper); color:var(--ink); font-family:Inter,"PingFang SC","Noto Sans SC",sans-serif; }
+    button, input, select, textarea { font:inherit; }
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline:2px solid var(--pink); outline-offset:1px; }
+
+    .shell { display:flex; min-height:100vh; }
+    aside { width:212px; flex:none; background:var(--ink); color:#fff; display:flex; flex-direction:column; position:sticky; top:0; height:100vh; }
+    .brand { display:flex; gap:10px; align-items:center; padding:20px 16px 14px; border-bottom:1px solid #262626; }
+    .mark { width:26px; height:26px; background:var(--pink); flex:none; }
+    .brand strong { display:block; font-size:13px; letter-spacing:.02em; }
+    .brand em { display:block; margin-top:2px; font-style:normal; color:#9A9A9A; font-size:12px; }
+    nav { padding:10px 0; display:flex; flex-direction:column; gap:2px; }
+    aside .nav-item { display:flex; width:100%; align-items:center; justify-content:space-between; gap:8px; background:transparent; color:#D8D8D8; border:0; border-left:3px solid transparent; padding:10px 16px 10px 18px; font-size:13px; font-weight:600; cursor:pointer; text-align:left; text-decoration:none; }
+    aside .nav-item:hover { color:#fff; background:#1F1F1F; }
+    aside .nav-item.on { background:#2A2A2A; color:#fff; border-left-color:var(--pink); }
+    .nav-ext { font-size:11px; color:#8A8A8A; }
+    .count { min-width:20px; text-align:center; font-size:11px; font-weight:700; color:#fff; background:#3A3A3A; padding:1px 6px; }
+    aside .nav-item.on .count { background:var(--pink); }
+    .side-foot { margin-top:auto; padding:10px 8px; border-top:1px solid #262626; display:flex; flex-direction:column; gap:4px; }
+    .me-box { padding:8px 10px 6px; border-bottom:1px solid #262626; margin-bottom:2px; }
+    .me-top { display:flex; align-items:center; gap:6px; }
+    .me-name { font-size:13px; font-weight:700; color:#fff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .role-pill { font-size:10px; font-weight:700; padding:1px 6px; background:#3A3A3A; color:#E5E5E5; flex:none; }
+    .role-pill.admin { background:var(--pink); color:#fff; }
+    .me-sub { margin-top:3px; font-size:11px; color:#9A9A9A; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .side-foot a { color:#BDBDBD; text-decoration:none; font-size:13px; font-weight:600; padding:8px 10px; }
+    .side-foot a:hover { color:#fff; }
+
+    .btn.danger { border-color:#DC2626; color:#DC2626; background:#fff; }
+    .btn.danger:hover { background:#FEF2F2; }
+
+    .main { flex:1; min-width:0; }
+    .banner { margin:0; padding:10px 24px; background:#FFF6E8; border-bottom:1px solid #E6D3A8; font-size:13px; line-height:1.5; }
+    .topbar { display:flex; align-items:center; flex-wrap:wrap; gap:10px 12px; min-height:60px; padding:12px 24px; background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:2; }
+    .topbar h1 { margin:0; min-width:0; flex:1; font-size:18px; letter-spacing:-.02em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .topbar .btn, .back, .topbar .grade { flex:none; white-space:nowrap; }
+    .btn { border:1px solid var(--ink); background:#fff; color:var(--ink); font-size:13px; font-weight:700; padding:7px 13px; cursor:pointer; text-decoration:none; }
+    .btn.primary { background:var(--pink); color:#fff; border-color:var(--pink); }
+    .btn.ghost { border-color:#D5CED0; color:var(--muted); font-weight:600; }
+    .btn.ghost:hover { border-color:var(--ink); color:var(--ink); }
+    .btn.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+    .btn:disabled { opacity:.45; cursor:default; }
+    .back { border:0; background:transparent; color:var(--ink); font-size:13px; font-weight:700; padding:8px 4px 8px 0; cursor:pointer; }
+
+    .content { padding:20px 24px 40px; }
+    .subhead { margin:0 0 14px; color:var(--muted); font-size:13px; line-height:1.6; }
+
+    .stats { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:12px; margin-bottom:16px; }
+    .stat { display:block; width:100%; text-align:left; background:#fff; border:1px solid var(--line); padding:16px; cursor:pointer; }
+    .stat:hover { border-color:var(--pink); }
+    .stat b { display:block; font-size:28px; letter-spacing:-.04em; line-height:1; }
+    .stat span { display:block; margin-top:8px; color:var(--muted); font-size:13px; font-weight:600; }
+
+    .panel { background:#fff; border:1px solid var(--line); }
+    .panel + .panel { margin-top:16px; }
+    .panel-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 16px; border-bottom:1px solid var(--line); }
+    .panel-head h2 { margin:0; font-size:14px; }
+    .panel-head span { color:var(--muted); font-size:12px; }
+
+    .toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 12px; margin-bottom:12px; }
+    .tabs { display:flex; flex-wrap:wrap; gap:6px; }
+    .tab { border:1px solid var(--line); background:#fff; color:var(--ink); padding:7px 12px; font-size:13px; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px; }
+    .tab:hover { border-color:var(--ink); }
+    .tab.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+    .tab small { font-size:11px; opacity:.75; font-weight:700; }
+
+    .tools { display:flex; align-items:center; gap:8px; flex:1 1 240px; justify-content:flex-end; }
+    .tools input { width:min(240px, 100%); border:1px solid #D5CED0; background:#fff; padding:7px 10px; font-size:13px; }
+
+    .reason-bar { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-bottom:12px; }
+    .reason-bar span { font-size:12px; color:var(--muted); margin-right:4px; }
+    .pill { border:1px solid #D5CED0; background:#fff; color:var(--ink); padding:5px 11px; font-size:12px; font-weight:600; cursor:pointer; }
+    .pill:hover { border-color:var(--ink); }
+    .pill.on { background:var(--pink); color:#fff; border-color:var(--pink); }
+
+    .filters { background:#fff; border:1px solid var(--line); padding:12px 14px; margin-bottom:12px; display:grid; grid-template-columns:repeat(auto-fill, minmax(136px, 1fr)); gap:10px; align-items:end; }
+    .f-item { display:flex; flex-direction:column; gap:4px; min-width:0; }
+    .f-item label { margin:0; font-size:11px; color:var(--muted); font-weight:700; }
+    .f-item select { width:100%; border:1px solid #D5CED0; padding:7px 9px; background:#fff; font-size:13px; }
+
+    .table-wrap { overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; background:#fff; }
+    th { text-align:left; font-size:12px; font-weight:700; color:var(--muted); padding:10px 14px; border-bottom:1px solid var(--line); background:#FAFAFA; white-space:nowrap; }
+    td { padding:11px 14px; border-bottom:1px solid #F0E8EB; font-size:13px; vertical-align:middle; white-space:nowrap; }
+    tbody tr { cursor:pointer; }
+    tbody tr:hover td { background:#FFF7FB; }
+    td.empty { cursor:default; color:var(--muted); padding:28px 14px; white-space:normal; }
+    tr:hover td.empty { background:#fff; }
+    tr.follow-pending td { background:#FFF4F9; }
+    tr.follow-pending td:first-child { box-shadow:inset 3px 0 0 var(--pink); }
+    tr.follow-open td { background:#FFFBF3; }
+    tr.follow-open td:first-child { box-shadow:inset 3px 0 0 #C47B00; }
+    tr.closed td { background:#FAFAFA; color:#7A7A7A; }
+    tr.closed .who { color:#6B6B6B; font-weight:600; }
+    tr.closed:hover td { background:#F3F3F3; }
+    .time-cell { font-variant-numeric:tabular-nums; }
+    .time-cell strong { display:block; font-size:12px; font-weight:700; color:var(--ink); }
+    .time-cell span { display:block; margin-top:2px; color:var(--muted); font-size:11px; }
+    .time-cell.stale strong { color:var(--pink); }
+    tr.closed .time-cell strong { color:#6B6B6B; font-weight:600; }
+    .who-cell { max-width:260px; }
+    .who { font-weight:700; overflow:hidden; text-overflow:ellipsis; }
+    .sub { margin-top:2px; color:var(--muted); font-size:12px; overflow:hidden; text-overflow:ellipsis; }
+    .prod-cell { max-width:220px; overflow:hidden; text-overflow:ellipsis; }
+    .src-cell { max-width:220px; }
+    .src-line { display:flex; align-items:center; gap:5px; flex-wrap:nowrap; }
+
+    .grade { display:inline-block; min-width:22px; text-align:center; color:#fff; background:var(--ink); padding:2px 7px; font-size:12px; font-weight:700; }
+    .grade.A { background:var(--pink); }
+    .grade.B { background:#C47B00; }
+    .grade.C { background:#8A8A8A; }
+
+    .tag { display:inline-block; padding:2px 8px; font-size:12px; font-weight:600; background:var(--soft-bg); color:var(--soft-fg); }
+    .tag.ok { background:var(--ok-bg); color:var(--ok-fg); }
+    .tag.warn { background:var(--warn-bg); color:var(--warn-fg); }
+    .tag.pink { background:var(--pink-bg); color:var(--pink); }
+    .tag.blue { background:var(--blue-bg); color:var(--blue-fg); }
+    .reason-sub { display:block; margin-top:3px; color:var(--muted); font-size:11px; }
+    .country-cell { max-width:180px; white-space:normal; line-height:1.45; }
+    .type-pills, .country-pills { display:flex; flex-wrap:wrap; gap:6px; }
+    .add-country { display:flex; gap:6px; margin-top:8px; }
+    .add-country input { flex:1; }
+
+    .hint { margin:0 0 14px; padding:10px 12px; background:#FFF1F7; border-left:3px solid var(--pink); font-size:13px; line-height:1.6; }
+    .record { display:grid; grid-template-columns:minmax(0, 1fr) minmax(320px, 1fr); gap:16px; align-items:start; }
+    .block { background:#fff; border:1px solid var(--line); padding:16px 18px 18px; }
+    .block + .block { margin-top:16px; }
+    .block h2 { margin:0 0 12px; font-size:14px; display:flex; align-items:center; justify-content:space-between; }
+    .block h2 small { font-size:12px; font-weight:600; color:var(--muted); }
+    .block h2 small.dirty { color:var(--pink); }
+    dl { display:grid; grid-template-columns:96px 1fr; gap:8px 12px; margin:0; font-size:13px; }
+    dt { color:var(--muted); }
+    dd { margin:0; overflow-wrap:anywhere; }
+    .meta { margin:0 0 12px; color:var(--muted); font-size:12px; }
+    .copy { white-space:pre-wrap; background:#F7F7F7; padding:10px 12px; font-size:13px; line-height:1.6; margin:8px 0 0; }
+
+    .state-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid #F2ECEE; }
+    .state-row:first-of-type { padding-top:2px; }
+    .state-label { font-size:13px; font-weight:700; color:var(--ink); white-space:nowrap; }
+    .seg { display:inline-flex; border:1px solid #D5CED0; background:#F8F6F7; padding:2px; gap:2px; }
+    .seg button { border:0; background:transparent; color:var(--muted); padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap; }
+    .seg button:hover { color:var(--ink); }
+    .seg button.on { background:var(--ink); color:#fff; }
+    .seg button.on.ok { background:#156A3A; color:#fff; }
+    .seg button.on.pink { background:var(--pink); color:#fff; }
+    .seg button.on.warn { background:#8F5700; color:#fff; }
+
+    .sub-box { margin:10px 0 4px; padding:12px; background:#FAF8F9; border:1px solid var(--line); }
+    .sub-box p { margin:0 0 8px; font-size:12px; font-weight:700; color:var(--muted); }
+    .pill-group { display:flex; flex-wrap:wrap; gap:6px; }
+
+    .field-label { display:block; margin:12px 0 6px; font-size:12px; font-weight:700; color:var(--muted); }
+    .block input, .block select, .block textarea { width:100%; border:1px solid #D5CED0; padding:8px 10px; background:#fff; font-size:13px; }
+    .block textarea { min-height:68px; resize:vertical; }
+    .grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .save-bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:14px; padding-top:12px; border-top:1px solid #F0E8EB; }
+    .actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+    .status { margin:8px 0 0; min-height:1.2em; font-size:12px; color:var(--pink); font-weight:700; }
+    .log { margin:0; padding:0; list-style:none; }
+    .log li { padding:10px 0; border-top:1px solid #F0E8EB; font-size:13px; line-height:1.5; }
+    .log li:first-child { border-top:0; padding-top:0; }
+    .log time { display:block; color:var(--muted); font-size:12px; }
+    .checks { display:flex; flex-wrap:wrap; gap:8px 14px; }
+    .checks label { margin:0; font-weight:500; font-size:13px; display:inline-flex; align-items:center; gap:5px; }
+    .checks input { width:auto; }
+    .form { max-width:760px; }
+
+    @media (max-width: 1080px) {
+      .stats { grid-template-columns:1fr 1fr; }
+      .record, .grid { grid-template-columns:1fr; }
+    }
+    @media (max-width: 760px) {
+      .shell { display:block; }
+      aside { position:sticky; top:0; width:100%; height:auto; z-index:3; }
+      .brand { padding:12px 14px; }
+      nav { flex-direction:row; overflow:auto; padding:0; }
+      aside .nav-item { width:auto; flex:none; border-left:0; border-bottom:3px solid transparent; padding:10px 14px; white-space:nowrap; }
+      aside .nav-item.on { border-bottom-color:var(--pink); background:transparent; }
+      .side-foot { flex-direction:row; margin-top:0; border-top:1px solid #262626; padding:4px 8px; }
+      .topbar, .content, .banner { padding-left:14px; padding-right:14px; }
+      .tools { justify-content:flex-start; }
+      .state-row { flex-direction:column; align-items:flex-start; gap:6px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside>
+      <div class="brand">
+        <span class="mark"></span>
+        <div>
+          <strong>SportLiveAPI</strong>
+          <em>CRM 后台</em>
+        </div>
+      </div>
+      <nav id="nav"></nav>
+      <div class="side-foot">
+        <div id="meBox" class="me-box" hidden></div>
+        <a href="/private/quote?logout=1">退出登录</a>
+      </div>
+    </aside>
+    <section class="main">
+      <p id="banner" class="banner" hidden></p>
+      <div id="app"></div>
+    </section>
+  </div>
+  <script>
+    const LOST_REASONS = ['无效线索', '预算低', '未知原因', '疑似竞争对手', '客户有其他需求']
+    const SOURCE_CAT = {
+      website: '官网留资',
+      referral: '客户转介绍',
+      social: '社交圈',
+      telegram_channel: 'Telegram 频道',
+      email_blast: '邮件群发',
+      other: '其他'
+    }
+    const WEB_CHANNEL = {
+      direct: '直接访问',
+      chatgpt: 'ChatGPT 引荐',
+      paid_ad: '付费广告',
+      organic_search: '自然搜索',
+      web_referral: '外部引荐',
+      other_web: '其他'
+    }
+    const CADENCE = { month: '月付', quarter: '季付', half: '半年付' }
+    const PRODUCT = { website_app: '赛事直播线路', iptv: '全球体育频道', obs_streaming: 'OBS 直播流机器人' }
+    const SPORT = {
+      football: '足球', basketball: '篮球', cricket: '板球', tennis: '网球', baseball: '棒球', hockey: '冰球',
+      american_football: '美式橄榄球', rugby: '英式橄榄球', esports: '电竞', combat_wrestling: '格斗', motorsport: '赛车', golf: '高尔夫', snooker: '斯诺克'
+    }
+    const REGION = {
+      SEA: '东南亚', CN: '中国大陆', HMT: '港澳台', JP_KR: '日韩', RU: '俄罗斯', EU_UK: '欧洲/英国',
+      NA: '北美', LATAM: '拉美', SA_ME: '南亚/中东', AU_NZ: '澳新/非洲'
+    }
+    const CUSTOMER_TYPE = {
+      sportsbook: 'Sportbook',
+      live_sports: '体育直播类',
+      obs_host: 'OBS主播',
+      tv: 'TV客户'
+    }
+    const STAGE = {
+      live_traffic: '已上线运营', ready_soon: '开发收尾', in_development: '研发进行中', evaluating: '立项筹备期'
+    }
+    const SECTIONS = ['home', 'leads', 'customers', 'add']
+    const PRESETS = [
+      { id: 'follow', label: '待跟进', patch: { customerType: '', quote: '', deal: 'follow', lostReason: '', grade: '', sourceCat: '', sourceChannel: '', sourceSite: '', owner: '' } },
+      { id: 'pending', label: '待联系', patch: { customerType: '', quote: '', deal: 'pending', lostReason: '', grade: '', sourceCat: '', sourceChannel: '', sourceSite: '', owner: '' } },
+      { id: 'open', label: '跟进中', patch: { customerType: '', quote: '', deal: 'open', lostReason: '', grade: '', sourceCat: '', sourceChannel: '', sourceSite: '', owner: '' } },
+      { id: 'no_type', label: '待填类型', patch: { customerType: 'unset', quote: '', deal: 'follow', lostReason: '', grade: '', sourceCat: '', sourceChannel: '', sourceSite: '', owner: '' } },
+      { id: 'quoted', label: '已报价', patch: { customerType: '', quote: 'quoted', deal: 'open', lostReason: '', grade: '', sourceCat: '', sourceChannel: '', sourceSite: '', owner: '' } },
+      { id: 'won', label: '已成交', patch: { customerType: '', quote: '', deal: 'won', lostReason: '', grade: '', sourceCat: '', sourceChannel: '', sourceSite: '', owner: '' } },
+      { id: 'lost', label: '未成交', patch: { customerType: '', quote: '', deal: 'lost', lostReason: '', grade: '', sourceCat: '', sourceChannel: '', sourceSite: '', owner: '' } },
+      { id: 'all', label: '全部', patch: { customerType: '', quote: '', deal: '', lostReason: '', grade: '', sourceCat: '', sourceChannel: '', sourceSite: '', owner: '' } }
+    ]
+
+    let leads = []
+    let sales = []
+    let configuredSenders = []
+    let me = null
+    let section = 'home'
+    let backSection = 'leads'
+    let openId = ''
+    let draft = null
+    let notice = ''
+    let customerQuery = ''
+    let showFilters = false
+    let addSourceCat = 'referral'
+    let addSourceChannel = 'direct'
+    let filters = { q: '', customerType: '', quote: '', deal: 'follow', lostReason: '', grade: '', sourceCat: '', sourceChannel: '', sourceSite: '', owner: '' }
+
+    function isAdmin() {
+      return !me || me.role === 'admin'
+    }
+
+    function shortOwner(email) {
+      const value = String(email || '').trim().toLowerCase()
+      if (!value) return '—'
+      if (value.startsWith('elon@')) return 'Elon'
+      if (value.startsWith('bibby@')) return 'Bibby'
+      return value.split('@')[0] || value
+    }
+
+    function knownOwners() {
+      const set = new Set(sales)
+      leads.forEach((lead) => {
+        if (lead.owner) set.add(lead.owner)
+      })
+      return [...set].filter(Boolean)
+    }
+
+    function resolveLeadSender(lead) {
+      const owner = String(lead?.owner || '').trim().toLowerCase()
+      if (owner && sales.includes(owner)) return owner
+      const myEmail = String(me?.email || '').trim().toLowerCase()
+      if (myEmail && sales.includes(myEmail)) return myEmail
+      return sales[0] || owner || ''
+    }
+
+    function makeDraft(lead) {
+      return {
+        id: lead.id,
+        customerType: lead.customerType || '',
+        targetRegions: [...(lead.targetRegions || lead.regions || [])],
+        quoteState: lead.quoteState,
+        dealState: lead.dealState,
+        lostReason: lead.lostReason || '',
+        monthlyFee: lead.monthlyFee || '',
+        payCadence: lead.payCadence || '',
+        platform: lead.platform || '',
+        owner: lead.owner || '',
+        sourceCategory: lead.sourceCategory || 'other',
+        source: lead.source || ''
+      }
+    }
+
+    function ensureDraft(lead) {
+      if (!lead) {
+        draft = null
+        return null
+      }
+      if (!draft || draft.id !== lead.id) {
+        draft = makeDraft(lead)
+      }
+      return draft
+    }
+
+    function diffDraft(lead, d) {
+      if (!lead || !d) return {}
+      const out = {}
+      if ((d.customerType || '') !== (lead.customerType || '')) out.customerType = d.customerType || ''
+      if (JSON.stringify(d.targetRegions || []) !== JSON.stringify(lead.targetRegions || lead.regions || [])) {
+        out.targetRegions = d.targetRegions || []
+      }
+      if (d.quoteState !== lead.quoteState) out.quoteState = d.quoteState
+      if (d.dealState !== lead.dealState) out.dealState = d.dealState
+      if (d.dealState === 'lost' && (d.dealState !== lead.dealState || d.lostReason !== (lead.lostReason || ''))) {
+        out.lostReason = d.lostReason
+      }
+      if (d.dealState === 'won') {
+        if (d.monthlyFee.trim() !== (lead.monthlyFee || '')) out.monthlyFee = d.monthlyFee.trim()
+        if (d.payCadence !== (lead.payCadence || '')) out.payCadence = d.payCadence
+      }
+      if (d.platform.trim() !== (lead.platform || '')) out.platform = d.platform.trim()
+      if (isAdmin() && d.owner !== (lead.owner || '')) out.owner = d.owner
+      if (lead.sourceCategory === 'other') {
+        if (d.sourceCategory !== lead.sourceCategory) out.sourceCategory = d.sourceCategory
+        if (d.source.trim() !== (lead.source || '')) out.source = d.source.trim()
+      }
+      return out
+    }
+
+    function isDraftDirty(lead) {
+      return Boolean(draft && lead && Object.keys(diffDraft(lead, draft)).length > 0)
+    }
+
+    function readUrl() {
+      const params = new URLSearchParams(location.search)
+      const asked = params.get('section')
+      section = SECTIONS.includes(asked) ? asked : 'home'
+      const preset = params.get('preset')
+      if (preset) applyPreset(preset)
+      else if (section === 'leads') applyPreset('follow')
+      const hash = location.hash.replace('#', '')
+      if (/^SLA-\d{4}-[a-z0-9]{4}$/.test(hash)) {
+        openId = hash
+        if (!asked) section = 'leads'
+      }
+      if (section !== 'add') backSection = section
+    }
+
+    function syncUrl() {
+      const params = new URLSearchParams()
+      if (section !== 'home') params.set('section', section)
+      const active = activePreset()
+      if (section === 'leads' && active && active !== 'follow') params.set('preset', active)
+      const search = params.toString()
+      const hash = openId ? `#${openId}` : ''
+      history.replaceState(null, '', `/private/leads${search ? `?${search}` : ''}${hash}`)
+    }
+
+    function esc(value) {
+      return String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]))
+    }
+    function names(map, values) {
+      return (values || []).map((id) => map[id] || id).join('、') || '—'
+    }
+    function sgtParts() {
+      const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Singapore', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date())
+      const hour = Number(parts.find((part) => part.type === 'hour').value)
+      const minute = Number(parts.find((part) => part.type === 'minute').value)
+      return hour * 60 + minute
+    }
+    function inWorkHours() {
+      const mins = sgtParts()
+      return mins >= 10 * 60 + 30 && mins <= 20 * 60 + 30
+    }
+    function when(iso) {
+      if (!iso) return ''
+      return new Date(iso).toLocaleString('zh-CN', { timeZone: 'Asia/Singapore', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+    }
+    function localeName(locale) {
+      if (locale === 'en') return 'English'
+      if (locale === 'zh-TW') return '繁体中文'
+      return '简体中文'
+    }
+
+    function knownSites() {
+      const set = new Set(['sportliveapi.com'])
+      leads.forEach((lead) => {
+        if (lead.sourceSite) set.add(lead.sourceSite)
+      })
+      return [...set]
+    }
+
+    function applyPreset(id) {
+      const found = PRESETS.find((item) => item.id === id)
+      if (!found) return
+      filters = { ...filters, ...found.patch }
+    }
+
+    function activePreset() {
+      const found = PRESETS.find((item) =>
+        Object.entries(item.patch).every(([key, val]) => filters[key] === val)
+      )
+      return found ? found.id : ''
+    }
+
+    function advancedFilterCount() {
+      if (activePreset()) return 0
+      return ['customerType', 'quote', 'deal', 'lostReason', 'grade', 'sourceCat', 'sourceChannel', 'sourceSite', 'owner']
+        .filter((k) => Boolean(filters[k]) && !(k === 'deal' && filters[k] === 'follow')).length
+    }
+
+    function hasActiveFilters() {
+      return Object.entries(filters).some(([key, value]) => {
+        if (key === 'deal' && value === 'follow') return false
+        return Boolean(value)
+      })
+    }
+
+    function needsFollow(lead) {
+      return lead.dealState === 'pending' || lead.dealState === 'open'
+    }
+
+    function matchLead(lead, f) {
+      if (f.customerType === 'unset' && lead.customerType) return false
+      if (f.customerType && f.customerType !== 'unset' && lead.customerType !== f.customerType) return false
+      if (f.quote && lead.quoteState !== f.quote) return false
+      if (f.deal === 'follow' && !needsFollow(lead)) return false
+      if (f.deal && f.deal !== 'follow' && lead.dealState !== f.deal) return false
+      if (f.lostReason && lead.lostReason !== f.lostReason) return false
+      if (f.grade && lead.grade !== f.grade) return false
+      if (f.sourceCat && lead.sourceCategory !== f.sourceCat) return false
+      if (f.sourceChannel && lead.sourceChannel !== f.sourceChannel) return false
+      if (f.sourceSite && lead.sourceSite !== f.sourceSite) return false
+      if (f.owner && (lead.owner || '').toLowerCase() !== f.owner.toLowerCase()) return false
+      const needle = (f.q || '').trim().toLowerCase()
+      if (needle) {
+        const hay = [
+          lead.email, lead.contact, lead.platform, lead.id, lead.owner,
+          names(PRODUCT, lead.products), lead.lostReason,
+          CUSTOMER_TYPE[lead.customerType] || '', names(REGION, lead.targetRegions || lead.regions),
+          SOURCE_CAT[lead.sourceCategory] || '', WEB_CHANNEL[lead.sourceChannel] || '',
+          lead.sourceSite || '', lead.source || ''
+        ].join(' ').toLowerCase()
+        if (!hay.includes(needle)) return false
+      }
+      return true
+    }
+
+    function countPreset(id) {
+      const preset = PRESETS.find((item) => item.id === id)
+      if (!preset) return 0
+      return leads.filter((lead) => matchLead(lead, { q: '', ...preset.patch })).length
+    }
+
+    function typeTag(lead) {
+      return lead.customerType
+        ? `<span class="tag blue">${esc(CUSTOMER_TYPE[lead.customerType] || lead.customerType)}</span>`
+        : '<span class="tag warn">未填</span>'
+    }
+    function countryText(lead) {
+      return names(REGION, lead.targetRegions || lead.regions)
+    }
+    function quoteTag(lead) {
+      return lead.quoteState === 'quoted'
+        ? '<span class="tag ok">已报价</span>'
+        : '<span class="tag">未报价</span>'
+    }
+    function dealTag(lead) {
+      if (lead.dealState === 'pending') return '<span class="tag pink">待联系</span>'
+      if (lead.dealState === 'won') return '<span class="tag ok">已成交</span>'
+      if (lead.dealState === 'lost') {
+        return `<span class="tag">未成交</span>${lead.lostReason ? `<span class="reason-sub">${esc(lead.lostReason)}</span>` : '<span class="reason-sub">未填原因</span>'}`
+      }
+      return '<span class="tag warn">跟进中</span>'
+    }
+    function followRank(lead) {
+      if (lead.dealState === 'pending') return 0
+      if (lead.dealState === 'open') return 1
+      if (lead.dealState === 'won') return 2
+      return 3
+    }
+    function sortLeads(rows) {
+      return rows.slice().sort((a, b) => {
+        const rank = followRank(a) - followRank(b)
+        if (rank) return rank
+        if (a.dealState === 'open') {
+          const fa = a.lastFollowUpAt || a.createdAt
+          const fb = b.lastFollowUpAt || b.createdAt
+          if (fa !== fb) return fa < fb ? -1 : 1
+        }
+        return a.createdAt < b.createdAt ? 1 : -1
+      })
+    }
+    function timeCell(iso, emptyText) {
+      if (!iso) return `<div class="time-cell stale"><strong>${esc(emptyText || '—')}</strong></div>`
+      return `<div class="time-cell"><strong>${esc(when(iso))}</strong></div>`
+    }
+    function rowTone(lead) {
+      if (lead.dealState === 'pending') return 'follow-pending'
+      if (lead.dealState === 'open') return 'follow-open'
+      return 'closed'
+    }
+    function sourceCell(lead) {
+      const cat = SOURCE_CAT[lead.sourceCategory] || '其他'
+      if (lead.sourceCategory === 'website') {
+        const ch = WEB_CHANNEL[lead.sourceChannel] || ''
+        const chClass = lead.sourceChannel === 'chatgpt' ? 'pink' : lead.sourceChannel === 'paid_ad' ? 'warn' : 'blue'
+        return `
+          <div class="src-line">
+            <span class="tag">${esc(cat)}</span>
+            ${ch ? `<span class="tag ${chClass}">${esc(ch)}</span>` : ''}
+          </div>
+          <div class="sub">${esc(lead.sourceSite || 'sportliveapi.com')}</div>`
+      }
+      return `
+        <div class="src-line"><span class="tag">${esc(cat)}</span></div>
+        ${lead.source ? `<div class="sub">${esc(lead.source)}</div>` : ''}`
+    }
+    function sourceDetailText(lead) {
+      const cat = SOURCE_CAT[lead.sourceCategory] || '其他'
+      if (lead.sourceCategory === 'website') {
+        const ch = WEB_CHANNEL[lead.sourceChannel] || ''
+        const site = lead.sourceSite || 'sportliveapi.com'
+        return [cat, ch, site].filter(Boolean).join(' · ')
+      }
+      return lead.source ? `${cat}（${lead.source}）` : cat
+    }
+
+    function renderMe() {
+      const box = document.getElementById('meBox')
+      if (!box) return
+      if (!me) {
+        box.hidden = true
+        return
+      }
+      box.hidden = false
+      const roleLabel = me.role === 'admin' ? '管理员' : '销售'
+      const subText = me.role === 'admin'
+        ? (me.email || '全部销售线索可见')
+        : `${me.email || me.account} · 仅本人线索`
+      box.innerHTML = `
+        <div class="me-top">
+          <span class="me-name">${esc(me.name || me.account)}</span>
+          <span class="role-pill ${me.role === 'admin' ? 'admin' : ''}">${roleLabel}</span>
+        </div>
+        <div class="me-sub">${esc(subText)}</div>`
+    }
+
+    function renderNav() {
+      renderMe()
+      const wonCount = leads.filter((lead) => lead.dealState === 'won').length
+      const followCount = leads.filter(needsFollow).length
+      const current = section === 'add' ? backSection : section
+      document.getElementById('nav').innerHTML = `
+        <button type="button" class="nav-item ${current === 'home' ? 'on' : ''}" data-section="home">
+          <span>工作台</span>
+        </button>
+        <button type="button" class="nav-item ${current === 'leads' ? 'on' : ''}" data-section="leads">
+          <span>线索管理</span>
+          <span class="count">${followCount}</span>
+        </button>
+        <button type="button" class="nav-item ${current === 'customers' ? 'on' : ''}" data-section="customers">
+          <span>客户管理</span>
+          <span class="count">${wonCount}</span>
+        </button>
+        <a class="nav-item" href="/private/quote">
+          <span>报价单</span>
+          <span class="nav-ext">↗</span>
+        </a>`
+    }
+
+    function leadTableHead() {
+      const ownerTh = isAdmin() ? '<th>负责销售</th>' : ''
+      return `<thead><tr>
+        <th>客户</th>
+        <th>等级</th>
+        <th>线索来源</th>
+        ${ownerTh}
+        <th>提交时间</th>
+        <th>最后跟进</th>
+        <th>客户类型</th>
+        <th>目标国家</th>
+        <th>报价</th>
+        <th>成交状态</th>
+      </tr></thead>`
+    }
+
+    function leadTableRows(rows, emptyText, fromSection) {
+      const cols = isAdmin() ? 10 : 9
+      if (!rows.length) {
+        return `<tr><td class="empty" colspan="${cols}">${esc(emptyText)}</td></tr>`
+      }
+      return sortLeads(rows).map((lead) => `
+        <tr class="${rowTone(lead)}" data-open="${esc(lead.id)}" data-from="${esc(fromSection)}" role="link" tabindex="0" aria-label="${esc(lead.email)}">
+          <td class="who-cell">
+            <div class="who">${esc(lead.email)}</div>
+            <div class="sub">${esc(lead.contact || lead.platform || lead.id)}</div>
+          </td>
+          <td><span class="grade ${esc(lead.grade)}">${esc(lead.grade)}</span></td>
+          <td class="src-cell">${sourceCell(lead)}</td>
+          ${isAdmin() ? `<td><span class="tag">${esc(shortOwner(lead.owner))}</span></td>` : ''}
+          <td>${timeCell(lead.createdAt)}</td>
+          <td>${timeCell(lead.lastFollowUpAt, '尚未跟进')}</td>
+          <td>${typeTag(lead)}</td>
+          <td class="country-cell">${esc(countryText(lead))}</td>
+          <td>${quoteTag(lead)}</td>
+          <td>${dealTag(lead)}</td>
+        </tr>`).join('')
+    }
+
+    function homePage() {
+      const pendingRows = leads
+        .filter((lead) => lead.dealState === 'pending')
+        .sort((a, b) => (a.grade !== b.grade ? a.grade.localeCompare(b.grade) : a.createdAt < b.createdAt ? 1 : -1))
+      const quotedRows = leads.filter((lead) => lead.dealState === 'open' && lead.quoteState === 'quoted')
+      const hours = !inWorkHours()
+        ? '<p class="hint">现在不在新加坡时间 10:30–20:30。待联系的 A 类线索先留着，到工作时间再破冰。</p>'
+        : ''
+      return `
+        <div class="topbar">
+          <h1>工作台</h1>
+          <button type="button" class="btn primary" data-section="add">新建线索</button>
+        </div>
+        <div class="content">
+          ${hours}
+          <div class="stats">
+            <button type="button" class="stat" data-jump="pending"><b>${countPreset('pending')}</b><span>待联系</span></button>
+            <button type="button" class="stat" data-jump="no_type"><b>${countPreset('no_type')}</b><span>待填类型</span></button>
+            <button type="button" class="stat" data-jump="quoted"><b>${countPreset('quoted')}</b><span>已报价跟进</span></button>
+            <button type="button" class="stat" data-section="customers"><b>${countPreset('won')}</b><span>已成交客户</span></button>
+          </div>
+          <div class="panel">
+            <div class="panel-head">
+              <h2>待联系线索</h2>
+              <span>共 ${pendingRows.length} 条 · A 类优先</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                ${leadTableHead()}
+                <tbody>${leadTableRows(pendingRows, '目前没有待联系的线索。', 'home')}</tbody>
+              </table>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-head">
+              <h2>已报价跟进</h2>
+              <span>共 ${quotedRows.length} 条</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                ${leadTableHead()}
+                <tbody>${leadTableRows(quotedRows, '目前没有已报价跟进中的线索。', 'home')}</tbody>
+              </table>
+            </div>
+          </div>
+        </div>`
+    }
+
+    function leadsPage() {
+      const active = activePreset()
+      const extraCount = advancedFilterCount()
+      const rows = sortLeads(leads.filter((lead) => matchLead(lead, filters)))
+      const tabHtml = PRESETS.map((item) => `
+        <button type="button" class="tab ${active === item.id ? 'on' : ''}" data-preset="${item.id}">
+          ${esc(item.label)} <small>${countPreset(item.id)}</small>
+        </button>`).join('')
+      const select = (key, label, options) => `
+        <div class="f-item">
+          <label for="f-${key}">${label}</label>
+          <select id="f-${key}" data-filter="${key}">
+            ${options.map(([val, text]) => `<option value="${esc(val)}" ${filters[key] === val ? 'selected' : ''}>${esc(text)}</option>`).join('')}
+          </select>
+        </div>`
+      const lostReasonBar = filters.deal === 'lost'
+        ? `<div class="reason-bar">
+            <span>未成交原因：</span>
+            <button type="button" class="pill ${!filters.lostReason ? 'on' : ''}" data-lost-filter="">全部原因</button>
+            ${LOST_REASONS.map((r) => `<button type="button" class="pill ${filters.lostReason === r ? 'on' : ''}" data-lost-filter="${esc(r)}">${esc(r)}</button>`).join('')}
+          </div>`
+        : ''
+      const sites = knownSites()
+      const owners = knownOwners()
+      const filterDrawer = showFilters
+        ? `<div class="filters">
+            ${isAdmin() ? select('owner', '负责销售', [['', '全部销售'], ...owners.map((o) => [o, `${shortOwner(o)} (${o})`])]) : ''}
+            ${select('sourceCat', '线索来源', [['', '全部'], ...Object.entries(SOURCE_CAT)])}
+            ${select('sourceChannel', '官网渠道', [['', '全部'], ...Object.entries(WEB_CHANNEL)])}
+            ${select('sourceSite', '来源网站', [['', '全部'], ...sites.map((s) => [s, s])])}
+            ${select('customerType', '客户类型', [['', '全部'], ['unset', '未填'], ...Object.entries(CUSTOMER_TYPE)])}
+            ${select('quote', '报价', [['', '全部'], ['unquoted', '未报价'], ['quoted', '已报价']])}
+            ${select('deal', '成交状态', [['', '全部'], ['follow', '待跟进'], ['pending', '待联系'], ['open', '跟进中'], ['won', '已成交'], ['lost', '未成交']])}
+            ${select('lostReason', '未成交原因', [['', '全部'], ...LOST_REASONS.map((r) => [r, r])])}
+            ${select('grade', '等级', [['', '全部'], ['A', 'A 类'], ['B', 'B 类'], ['C', 'C 类']])}
+          </div>`
+        : ''
+      return `
+        <div class="topbar">
+          <h1>线索管理</h1>
+          <button type="button" class="btn primary" data-section="add">新建线索</button>
+        </div>
+        <div class="content">
+          <div class="toolbar">
+            <div class="tabs">${tabHtml}</div>
+            <div class="tools">
+              <input id="f-q" data-filter="q" placeholder="搜索邮箱、联系方式、来源、网站" value="${esc(filters.q)}" />
+              <button type="button" class="btn ghost ${showFilters || extraCount ? 'on' : ''}" id="toggleFilters">
+                筛选${extraCount ? ` (${extraCount})` : ''}
+              </button>
+              ${hasActiveFilters() ? '<button type="button" class="btn ghost" id="resetFilters">重置</button>' : ''}
+            </div>
+          </div>
+          ${lostReasonBar}
+          ${filterDrawer}
+          <div class="panel">
+            <div class="panel-head">
+              <h2>${filters.deal === 'follow' ? '待跟进线索' : '线索列表'}</h2>
+              <span id="leadCount">共 ${rows.length} 条${filters.deal === 'follow' ? ' · 待联系和跟进中优先，已成交/未成交请切到对应页签' : ''}</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                ${leadTableHead()}
+                <tbody id="leadRows">${leadTableRows(rows, hasActiveFilters() ? '没有符合当前筛选条件的线索。' : (filters.deal === 'follow' ? '目前没有待跟进的线索。' : '还没有线索。'), 'leads')}</tbody>
+              </table>
+            </div>
+          </div>
+        </div>`
+    }
+
+    function customersPage() {
+      const needle = customerQuery.trim().toLowerCase()
+      const rows = leads.filter((lead) => {
+        if (lead.dealState !== 'won') return false
+        if (!needle) return true
+        return [lead.email, lead.contact, lead.platform, lead.owner, names(PRODUCT, lead.products), sourceDetailText(lead)].join(' ').toLowerCase().includes(needle)
+      })
+      const body = !rows.length
+        ? `<tr><td class="empty" colspan="6">${needle ? '没有符合的已成交客户。' : '还没有已成交客户。在线索详情里改为“已成交”并保存后会出现在这里。'}</td></tr>`
+        : rows.map((lead) => `
+            <tr data-open="${esc(lead.id)}" data-from="customers" role="link" tabindex="0" aria-label="${esc(lead.email)}">
+              <td class="who-cell">
+                <div class="who">${esc(lead.email)}</div>
+                <div class="sub">${esc(lead.platform || lead.contact || lead.id)}</div>
+              </td>
+              <td class="src-cell">${sourceCell(lead)}</td>
+              <td class="prod-cell">${esc(names(PRODUCT, lead.products))}</td>
+              <td>${lead.monthlyFee ? `$${esc(lead.monthlyFee)}` : '—'}</td>
+              <td>${esc(CADENCE[lead.payCadence] || '—')}</td>
+              <td>${esc(lead.owner || '—')}</td>
+            </tr>`).join('')
+      return `
+        <div class="topbar">
+          <h1>客户管理</h1>
+          <input id="cq" style="width:min(240px,42vw);border:1px solid #D5CED0;padding:7px 10px;font-size:13px" placeholder="搜索已成交客户" value="${esc(customerQuery)}" />
+        </div>
+        <div class="content">
+          <p class="subhead">已成交的客户档案，点击一行可查看报价历史、月费与跟进记录。</p>
+          <div class="panel">
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>客户</th><th>线索来源</th><th>产品</th><th>月费（美元）</th><th>付款周期</th><th>负责销售</th></tr></thead>
+                <tbody id="customerRows">${body}</tbody>
+              </table>
+            </div>
+          </div>
+        </div>`
+    }
+
+    function ownerControl(current) {
+      if (!isAdmin()) {
+        return `<input id="owner" value="${esc(current)}" readonly style="background:#F7F7F7;color:#5E5E5E" />`
+      }
+      const options = []
+      const seen = new Set()
+      ;[current, ...sales].forEach((email) => {
+        const value = String(email || '').trim()
+        if (!value || seen.has(value)) return
+        seen.add(value)
+        options.push(value)
+      })
+      if (!options.length) return `<input id="owner" value="${esc(current)}" />`
+      return `<select id="owner">${options.map((email) => `<option value="${esc(email)}" ${email === current ? 'selected' : ''}>${esc(email)}</option>`).join('')}</select>`
+    }
+
+    function siteDatalist() {
+      return `<datalist id="siteList">${knownSites().map((site) => `<option value="${esc(site)}"></option>`).join('')}</datalist>`
+    }
+
+    function detailPage() {
+      const lead = leads.find((item) => item.id === openId)
+      if (!lead) {
+        return `
+          <div class="topbar"><button type="button" class="back" data-back>← 返回</button><h1>线索</h1></div>
+          <div class="content"><p class="subhead">这条线索不在列表里。</p></div>`
+      }
+      const d = ensureDraft(lead)
+      const dirty = isDraftDirty(lead)
+      const hours = lead.grade === 'A' && lead.dealState === 'pending' && !inWorkHours()
+        ? '<p class="hint">现在不在新加坡时间 10:30–20:30。A 类待联系线索建议到工作时间再破冰。</p>'
+        : ''
+      const quoteBtn = lead.grade === 'A'
+        ? `<a class="btn primary" id="openQuote" href="/private/quote?lead=${encodeURIComponent(lead.id)}" target="_blank" rel="noopener">${lead.quoteState === 'quoted' ? '再次发送报价' : '发送报价'}</a>`
+        : ''
+      const detailsBtn = lead.grade !== 'C'
+        ? `<a class="btn" id="askDetails" href="/private/quote?lead=${encodeURIComponent(lead.id)}&action=verify" target="_blank" rel="noopener">请客户核实站点</a>`
+        : ''
+      const gradeHint = lead.grade === 'C'
+        ? '<p class="hint">C 类先等对方回复确认信。这张卡上不发报价，也不发核实站点邮件。</p>'
+        : lead.grade === 'B'
+          ? '<p class="hint">B 类不发报价单。把左侧破冰话术里的起步价和两个问题发给对方即可。点「请客户核实站点」会新开报价页，带入客户邮箱、联系方式和语言，确认后再发送。</p>'
+          : '<p class="hint">点「发送报价」或「请客户核实站点」会新开报价页，带入客户邮箱、联系方式和语言，确认后再发送。</p>'
+      const lostBox = d.dealState === 'lost'
+        ? `<div class="sub-box">
+            <p>未成交原因（必选）</p>
+            <div class="pill-group">
+              ${LOST_REASONS.map((reason) => `<button type="button" class="pill ${d.lostReason === reason ? 'on' : ''}" data-pick-lost="${esc(reason)}">${esc(reason)}</button>`).join('')}
+            </div>
+          </div>`
+        : ''
+      const wonBox = d.dealState === 'won'
+        ? `<div class="sub-box">
+            <p>成交信息</p>
+            <input id="monthlyFee" value="${esc(d.monthlyFee)}" placeholder="月费（美元），如 1500" style="margin-bottom:8px" />
+            <div class="pill-group">
+              ${[['month', '月付'], ['quarter', '季付'], ['half', '半年付']].map(([val, label]) =>
+                `<button type="button" class="pill ${d.payCadence === val ? 'on' : ''}" data-set-cadence="${val}">${label}</button>`
+              ).join('')}
+            </div>
+          </div>`
+        : ''
+      const sourceEditBox = lead.sourceCategory === 'other'
+        ? `<label class="field-label">补充线索来源（保存具体分类后将锁定不可修改）</label>
+           <div class="pill-group">
+             ${Object.entries(SOURCE_CAT).map(([val, label]) =>
+               `<button type="button" class="pill ${d.sourceCategory === val ? 'on' : ''}" data-set-srccat="${val}">${esc(label)}</button>`
+             ).join('')}
+           </div>
+           <label class="field-label" for="sourceNoteInput">来源备注（选填）</label>
+           <input id="sourceNoteInput" value="${esc(d.source)}" placeholder="如：老客户介绍 / 渠道名" />`
+        : ''
+      return `
+        <div class="topbar">
+          <button type="button" class="back" data-back>← 返回</button>
+          <h1>${esc(lead.email)}</h1>
+          <span class="grade ${esc(lead.grade)}">${esc(lead.grade)} 类</span>
+          ${detailsBtn}
+          ${quoteBtn}
+        </div>
+        <div class="content">
+          ${hours}
+          <div class="record">
+            <div>
+              <div class="block">
+                <h2>客户资料</h2>
+                <p class="meta">${esc(lead.id)} · 提交 ${esc(when(lead.createdAt))} · 最后跟进 ${esc(lead.lastFollowUpAt ? when(lead.lastFollowUpAt) : '尚未跟进')} · ${esc(lead.gradeReason)}</p>
+                <dl>
+                  <dt>联系方式</dt><dd>${esc(lead.contact || '—')}</dd>
+                  <dt>网站 / 工作室</dt><dd>${esc(lead.platform || '还没给')}</dd>
+                  <dt>意向产品</dt><dd>${esc(names(PRODUCT, lead.products))}</dd>
+                  <dt>球类</dt><dd>${esc(names(SPORT, lead.sports))}</dd>
+                  <dt>客户填写地区</dt><dd>${esc(names(REGION, lead.regions))}</dd>
+                  <dt>目标国家</dt><dd>${esc(countryText(lead))}</dd>
+                  <dt>客户类型</dt><dd>${esc(CUSTOMER_TYPE[lead.customerType] || '未填')}</dd>
+                  <dt>项目阶段</dt><dd>${esc(STAGE[lead.stage] || lead.stage || '—')}</dd>
+                  <dt>语言</dt><dd>${esc(localeName(lead.locale))}</dd>
+                  <dt>线索来源</dt><dd>${esc(sourceDetailText(lead))}</dd>
+                  ${lead.sourceCategory === 'website' && lead.source ? `<dt>原始来源</dt><dd>${esc(lead.source)}</dd>` : ''}
+                  <dt>补充说明</dt><dd>${esc(lead.requirements || '—')}</dd>
+                </dl>
+              </div>
+              <div class="block">
+                <h2>跟进建议</h2>
+                <p class="meta">跟进方向</p>
+                <p class="copy">${esc(lead.icebreakerDirection || '—')}</p>
+                ${lead.icebreakerCopy ? `<p class="copy" id="iceCopy">${esc(lead.icebreakerCopy)}</p><div class="actions"><button type="button" class="btn" id="copyIce">复制给客户的话</button></div>` : ''}
+              </div>
+            </div>
+            <div class="block">
+              <h2>状态操作 <small id="dirtyHint" class="${dirty ? 'dirty' : ''}">${dirty ? '有未保存修改' : '选完后统一保存'}</small></h2>
+              ${gradeHint}
+              <div class="state-row">
+                <span class="state-label">客户类型</span>
+                <div class="type-pills">
+                  ${Object.entries(CUSTOMER_TYPE).map(([val, label]) =>
+                    `<button type="button" class="pill ${d.customerType === val ? 'on' : ''}" data-set-type="${val}">${esc(label)}</button>`
+                  ).join('')}
+                </div>
+              </div>
+              <div>
+                <p class="field-label" style="margin-top:12px">目标国家（默认客户填写，销售可改）</p>
+                <div class="country-pills">
+                  ${[...Object.keys(REGION), ...(d.targetRegions || []).filter((code) => !REGION[code])].map((code) =>
+                    `<button type="button" class="pill ${(d.targetRegions || []).includes(code) ? 'on' : ''}" data-toggle-region="${esc(code)}">${esc(REGION[code] || code)}</button>`
+                  ).join('')}
+                </div>
+                <div class="add-country">
+                  <input id="customCountryInput" placeholder="其他国家，回车添加" />
+                  <button type="button" class="btn ghost" id="addCountry">添加</button>
+                </div>
+              </div>
+              <div class="state-row">
+                <span class="state-label">报价</span>
+                <div class="seg">
+                  <button type="button" class="${d.quoteState === 'unquoted' ? 'on' : ''}" data-set-quote="unquoted">未报价</button>
+                  <button type="button" class="${d.quoteState === 'quoted' ? 'on ok' : ''}" data-set-quote="quoted">已报价</button>
+                </div>
+              </div>
+              <div class="state-row" style="border-bottom:0">
+                <span class="state-label">成交状态</span>
+                <div class="seg">
+                  <button type="button" class="${d.dealState === 'pending' ? 'on pink' : ''}" data-set-deal="pending">待联系</button>
+                  <button type="button" class="${d.dealState === 'open' ? 'on warn' : ''}" data-set-deal="open">跟进中</button>
+                  <button type="button" class="${d.dealState === 'won' ? 'on ok' : ''}" data-set-deal="won">已成交</button>
+                  <button type="button" class="${d.dealState === 'lost' ? 'on' : ''}" data-set-deal="lost">未成交</button>
+                </div>
+              </div>
+              ${lostBox}
+              ${wonBox}
+              ${sourceEditBox}
+
+              <label class="field-label" for="platformInput">网站 / 工作室</label>
+              <input id="platformInput" value="${esc(d.platform)}" placeholder="输入网址或工作室名称" />
+
+              <label class="field-label" for="owner">负责销售</label>
+              ${ownerControl(d.owner)}
+
+              <div class="save-bar">
+                <button type="button" class="btn primary" id="saveAll" ${dirty ? '' : 'disabled'}>保存修改</button>
+                <button type="button" class="btn ghost" id="discardDraft" ${dirty ? '' : 'hidden'}>取消</button>
+                ${isAdmin() ? '<button type="button" class="btn danger" id="deleteLead" style="margin-left:auto">删除线索</button>' : ''}
+              </div>
+              <p id="detailStatus" class="status">${esc(notice)}</p>
+
+              <label class="field-label" for="note">记一笔</label>
+              <textarea id="note" placeholder="例如：对方回复了网址，确认只要英超和 NBA"></textarea>
+              <div class="actions"><button type="button" class="btn" id="addNote">记下</button></div>
+            </div>
+          </div>
+          <div class="block" style="margin-top:16px">
+            <h2>跟进记录</h2>
+            <ul class="log">${(lead.events || []).slice().reverse().map((event) => `<li><time>${esc(when(event.at))}</time>${esc(event.text)}</li>`).join('') || '<li>还没有记录。</li>'}</ul>
+          </div>
+        </div>`
+    }
+
+    function refreshDirtyUI() {
+      const lead = leads.find((item) => item.id === openId)
+      const dirty = isDraftDirty(lead)
+      const saveBtn = document.getElementById('saveAll')
+      const discardBtn = document.getElementById('discardDraft')
+      const hintEl = document.getElementById('dirtyHint')
+      if (saveBtn) saveBtn.disabled = !dirty
+      if (discardBtn) discardBtn.hidden = !dirty
+      if (hintEl) {
+        hintEl.textContent = dirty ? '有未保存修改' : '选完后统一保存'
+        hintEl.classList.toggle('dirty', dirty)
+      }
+    }
+
+    function checks(name, map) {
+      return Object.entries(map).map(([id, label]) =>
+        `<label><input type="checkbox" name="${name}" value="${id}" /> ${label}</label>`).join('')
+    }
+
+    function addPage() {
+      const webSub = addSourceCat === 'website'
+        ? `<div class="sub-box">
+            <p>来源网站</p>
+            <input id="mSourceSite" list="siteList" value="sportliveapi.com" placeholder="例如：sportliveapi.com" style="margin-bottom:10px" />
+            ${siteDatalist()}
+            <p>网站访问渠道</p>
+            <div class="pill-group">
+              ${Object.entries(WEB_CHANNEL).map(([val, label]) =>
+                `<button type="button" class="pill ${addSourceChannel === val ? 'on' : ''}" data-add-webch="${val}">${esc(label)}</button>`
+              ).join('')}
+            </div>
+          </div>`
+        : ''
+      return `
+        <div class="topbar">
+          <button type="button" class="back" data-back>← 返回</button>
+          <h1>新建线索</h1>
+        </div>
+        <div class="content">
+          <div class="block form">
+            <p class="meta">官网新提交的线索会自动建卡并识别网站与访问渠道；这里用于手动录入转介绍、社交圈、Telegram 频道、邮件群发等来源的线索。</p>
+            <label class="field-label">线索来源</label>
+            <div class="pill-group">
+              ${Object.entries(SOURCE_CAT).map(([val, label]) =>
+                `<button type="button" class="pill ${addSourceCat === val ? 'on' : ''}" data-add-srccat="${val}">${esc(label)}</button>`
+              ).join('')}
+            </div>
+            ${webSub}
+            <label class="field-label" for="mSourceNote">来源备注（选填）</label>
+            <input id="mSourceNote" placeholder="例如：老客户介绍 / Telegram 频道名 / 群发批次" />
+            <label class="field-label" for="mEmail">客户邮箱</label><input id="mEmail" type="email" />
+            <label class="field-label" for="mContact">联系方式</label><input id="mContact" placeholder="Telegram @name 或 WhatsApp +852..." />
+            <label class="field-label" for="mPlatform">网站或工作室名称</label><input id="mPlatform" />
+            <label class="field-label">意向产品</label><div class="checks">${checks('mProduct', PRODUCT)}</div>
+            <label class="field-label">球类</label><div class="checks">${checks('mSport', SPORT)}</div>
+            <label class="field-label">观众地区</label><div class="checks">${checks('mRegion', REGION)}</div>
+            <div class="grid">
+              <div>
+                <label class="field-label" for="mStage">项目阶段</label>
+                <select id="mStage"><option value="">未填</option>${Object.entries(STAGE).map(([id, label]) => `<option value="${id}">${label}</option>`).join('')}</select>
+              </div>
+              <div>
+                <label class="field-label" for="mLocale">语言</label>
+                <select id="mLocale"><option value="zh">简体中文</option><option value="zh-TW">繁体中文</option><option value="en">English</option></select>
+              </div>
+            </div>
+            <label class="field-label" for="mReq">补充说明</label><textarea id="mReq"></textarea>
+            ${isAdmin() && sales.length ? `<label class="field-label" for="mOwner">分配负责销售</label><select id="mOwner">${sales.map((email) => `<option value="${esc(email)}">${esc(shortOwner(email))} (${esc(email)})</option>`).join('')}</select>` : ''}
+            <div class="actions"><button type="button" class="btn primary" id="create">建卡</button></div>
+            <p id="detailStatus" class="status">${esc(notice)}</p>
+          </div>
+        </div>`
+    }
+
+    function render() {
+      renderNav()
+      const app = document.getElementById('app')
+      if (section === 'add') app.innerHTML = addPage()
+      else if (openId) app.innerHTML = detailPage()
+      else if (section === 'home') app.innerHTML = homePage()
+      else if (section === 'customers') app.innerHTML = customersPage()
+      else app.innerHTML = leadsPage()
+    }
+
+    async function load() {
+      const [leadRes, salesRes] = await Promise.all([fetch('/api/leads'), fetch('/api/quote')])
+      if (leadRes.status === 401) {
+        location.href = '/private/quote?next=/private/leads'
+        return
+      }
+      const data = await leadRes.json()
+      leads = data.leads || []
+      me = data.me || null
+      const banner = document.getElementById('banner')
+      if (data.ephemeral) {
+        banner.hidden = false
+        banner.textContent = '线上还没接数据库。这些线索写在服务器临时文件里，重新部署后会丢掉。本地运行会保存在 data/crm-leads.json。'
+      }
+      if (salesRes.ok) {
+        const salesData = await salesRes.json()
+        sales = salesData.sales || []
+        configuredSenders = salesData.configuredSenders || []
+        if (!me && salesData.me) me = salesData.me
+      }
+      if (openId && !leads.some((lead) => lead.id === openId)) {
+        openId = ''
+        draft = null
+        syncUrl()
+      } else if (openId) {
+        const found = leads.find((lead) => lead.id === openId)
+        draft = found ? makeDraft(found) : null
+      }
+      render()
+    }
+
+    async function patch(id, body, okMsg) {
+      const response = await fetch(`/api/leads/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      })
+      const data = await response.json()
+      if (!response.ok) {
+        notice = data.error === 'lost_reason'
+          ? '成交状态为“未成交”时，请先点选一个未成交原因。'
+          : data.error === 'source_locked'
+            ? '线索来源已确定，不能修改。'
+            : '没保存上。'
+        render()
+        return null
+      }
+      const index = leads.findIndex((lead) => lead.id === id)
+      if (index >= 0) leads[index] = data.lead
+      draft = makeDraft(data.lead)
+      notice = okMsg || '已保存。'
+      render()
+      return data.lead
+    }
+
+    document.body.addEventListener('click', async (event) => {
+      if (event.target.closest('aside a')) return
+
+      const back = event.target.closest('[data-back]')
+      if (back) {
+        if (section === 'add') section = backSection
+        openId = ''
+        draft = null
+        notice = ''
+        syncUrl()
+        render()
+        return
+      }
+
+      const jump = event.target.closest('[data-jump]')
+      if (jump) {
+        section = 'leads'
+        backSection = 'leads'
+        openId = ''
+        draft = null
+        notice = ''
+        filters.q = ''
+        applyPreset(jump.dataset.jump)
+        syncUrl()
+        render()
+        return
+      }
+
+      const navBtn = event.target.closest('[data-section]')
+      if (navBtn) {
+        const target = navBtn.dataset.section
+        if (target === 'add' && section !== 'add') backSection = section
+        section = target
+        if (section !== 'add') backSection = section
+        openId = ''
+        draft = null
+        notice = ''
+        if (section === 'leads') applyPreset('follow')
+        syncUrl()
+        render()
+        return
+      }
+
+      const presetBtn = event.target.closest('[data-preset]')
+      if (presetBtn) {
+        applyPreset(presetBtn.dataset.preset)
+        syncUrl()
+        render()
+        return
+      }
+
+      const lostFilterBtn = event.target.closest('[data-lost-filter]')
+      if (lostFilterBtn) {
+        filters.lostReason = lostFilterBtn.dataset.lostFilter
+        syncUrl()
+        render()
+        return
+      }
+
+      if (event.target.id === 'toggleFilters') {
+        showFilters = !showFilters
+        render()
+        return
+      }
+
+      if (event.target.id === 'resetFilters') {
+        filters = { q: '', customerType: '', quote: '', deal: 'follow', lostReason: '', grade: '', sourceCat: '', sourceChannel: '', sourceSite: '', owner: '' }
+        syncUrl()
+        render()
+        return
+      }
+
+      const row = event.target.closest('[data-open]')
+      if (row) {
+        if (row.dataset.from) backSection = row.dataset.from
+        openId = row.dataset.open
+        const found = leads.find((lead) => lead.id === openId)
+        draft = found ? makeDraft(found) : null
+        notice = ''
+        syncUrl()
+        render()
+        return
+      }
+
+      // 新建页：来源分类 / 官网渠道切换
+      const addSrcCat = event.target.closest('[data-add-srccat]')
+      if (addSrcCat) {
+        addSourceCat = addSrcCat.dataset.addSrccat
+        const saved = {
+          email: document.getElementById('mEmail')?.value || '',
+          contact: document.getElementById('mContact')?.value || '',
+          platform: document.getElementById('mPlatform')?.value || '',
+          sourceNote: document.getElementById('mSourceNote')?.value || '',
+          req: document.getElementById('mReq')?.value || ''
+        }
+        render()
+        if (document.getElementById('mEmail')) document.getElementById('mEmail').value = saved.email
+        if (document.getElementById('mContact')) document.getElementById('mContact').value = saved.contact
+        if (document.getElementById('mPlatform')) document.getElementById('mPlatform').value = saved.platform
+        if (document.getElementById('mSourceNote')) document.getElementById('mSourceNote').value = saved.sourceNote
+        if (document.getElementById('mReq')) document.getElementById('mReq').value = saved.req
+        return
+      }
+
+      const addWebCh = event.target.closest('[data-add-webch]')
+      if (addWebCh) {
+        addSourceChannel = addWebCh.dataset.addWebch
+        document.querySelectorAll('[data-add-webch]').forEach((btn) => {
+          btn.classList.toggle('on', btn.dataset.addWebch === addSourceChannel)
+        })
+        return
+      }
+
+      // 详情页：本地改草稿，最后一次“保存修改”合并写入一条记录
+      const lead = leads.find((item) => item.id === openId)
+      const noteValue = document.getElementById('note')?.value || ''
+
+      const setType = event.target.closest('[data-set-type]')
+      if (setType && draft) {
+        draft.customerType = draft.customerType === setType.dataset.setType ? '' : setType.dataset.setType
+        notice = ''
+        render()
+        if (noteValue && document.getElementById('note')) document.getElementById('note').value = noteValue
+        return
+      }
+
+      const toggleRegion = event.target.closest('[data-toggle-region]')
+      if (toggleRegion && draft) {
+        const code = toggleRegion.dataset.toggleRegion
+        const current = new Set(draft.targetRegions || [])
+        if (current.has(code)) current.delete(code)
+        else current.add(code)
+        draft.targetRegions = [...Object.keys(REGION).filter((key) => current.has(key)), ...[...current].filter((key) => !REGION[key])]
+        notice = ''
+        render()
+        if (noteValue && document.getElementById('note')) document.getElementById('note').value = noteValue
+        return
+      }
+
+      if (event.target.id === 'addCountry' && draft) {
+        const input = document.getElementById('customCountryInput')
+        const value = (input?.value || '').trim().slice(0, 40)
+        if (value && !(draft.targetRegions || []).includes(value)) {
+          draft.targetRegions = [...(draft.targetRegions || []), value]
+        }
+        notice = ''
+        render()
+        if (noteValue && document.getElementById('note')) document.getElementById('note').value = noteValue
+        return
+      }
+
+      const setQuote = event.target.closest('[data-set-quote]')
+      if (setQuote && draft) {
+        draft.quoteState = setQuote.dataset.setQuote
+        if (draft.quoteState === 'quoted' && draft.dealState === 'pending') {
+          draft.dealState = 'open'
+        }
+        notice = ''
+        render()
+        if (noteValue && document.getElementById('note')) document.getElementById('note').value = noteValue
+        return
+      }
+
+      const setDeal = event.target.closest('[data-set-deal]')
+      if (setDeal && draft) {
+        draft.dealState = setDeal.dataset.setDeal
+        notice = ''
+        render()
+        if (noteValue && document.getElementById('note')) document.getElementById('note').value = noteValue
+        return
+      }
+
+      const pickLost = event.target.closest('[data-pick-lost]')
+      if (pickLost && draft) {
+        draft.dealState = 'lost'
+        draft.lostReason = pickLost.dataset.pickLost
+        notice = ''
+        render()
+        if (noteValue && document.getElementById('note')) document.getElementById('note').value = noteValue
+        return
+      }
+
+      const setCadence = event.target.closest('[data-set-cadence]')
+      if (setCadence && draft) {
+        draft.payCadence = setCadence.dataset.setCadence
+        notice = ''
+        render()
+        if (noteValue && document.getElementById('note')) document.getElementById('note').value = noteValue
+        return
+      }
+
+      const setSrcCat = event.target.closest('[data-set-srccat]')
+      if (setSrcCat && draft && lead && lead.sourceCategory === 'other') {
+        draft.sourceCategory = setSrcCat.dataset.setSrccat
+        notice = ''
+        render()
+        if (noteValue && document.getElementById('note')) document.getElementById('note').value = noteValue
+        return
+      }
+
+      if (event.target.id === 'discardDraft' && lead) {
+        draft = makeDraft(lead)
+        notice = '已还原未保存的修改。'
+        render()
+        if (noteValue && document.getElementById('note')) document.getElementById('note').value = noteValue
+        return
+      }
+
+      if (event.target.id === 'saveAll' && lead && draft) {
+        if (draft.dealState === 'lost' && !draft.lostReason) {
+          notice = '成交状态为“未成交”时，请先点选一个未成交原因。'
+          const statusEl = document.getElementById('detailStatus')
+          if (statusEl) statusEl.textContent = notice
+          return
+        }
+        const changes = diffDraft(lead, draft)
+        const pendingNote = noteValue.trim()
+        if (pendingNote) changes.note = pendingNote
+        if (!Object.keys(changes).length) return
+        event.target.disabled = true
+        await patch(openId, changes, '修改已保存。')
+        return
+      }
+
+      if (event.target.id === 'addNote') {
+        const text = noteValue.trim()
+        if (!text) return
+        await patch(openId, { note: text }, '已记下。')
+        return
+      }
+
+      if (event.target.id === 'copyIce') {
+        const text = document.getElementById('iceCopy').textContent
+        try {
+          await navigator.clipboard.writeText(text)
+          notice = '已复制。'
+        } catch {
+          notice = '复制失败，请手动选择文字。'
+        }
+        const statusEl = document.getElementById('detailStatus')
+        if (statusEl) statusEl.textContent = notice
+        return
+      }
+
+      if (event.target.closest('#openQuote, #askDetails')) return
+
+      if (event.target.id === 'deleteLead' && lead && isAdmin()) {
+        const ok = confirm(`确定要永久删除这条线索吗？\n\n${lead.email}（${lead.id}）\n此操作不可恢复，建议仅用于清理测试线索。`)
+        if (!ok) return
+        event.target.disabled = true
+        const response = await fetch(`/api/leads/${encodeURIComponent(lead.id)}`, { method: 'DELETE' })
+        if (!response.ok) {
+          notice = response.status === 403 ? '只有管理员才能删除线索。' : '删除失败，请重试。'
+          render()
+          return
+        }
+        leads = leads.filter((item) => item.id !== lead.id)
+        openId = ''
+        draft = null
+        notice = ''
+        section = backSection === 'home' ? 'home' : 'leads'
+        syncUrl()
+        render()
+        return
+      }
+
+      if (event.target.id === 'create') {
+        const products = [...document.querySelectorAll('input[name="mProduct"]:checked')].map((el) => el.value)
+        event.target.disabled = true
+        const response = await fetch('/api/leads', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: document.getElementById('mEmail').value,
+            contact: document.getElementById('mContact').value,
+            platform: document.getElementById('mPlatform').value,
+            products,
+            sports: [...document.querySelectorAll('input[name="mSport"]:checked')].map((el) => el.value),
+            regions: [...document.querySelectorAll('input[name="mRegion"]:checked')].map((el) => el.value),
+            stage: document.getElementById('mStage').value,
+            locale: document.getElementById('mLocale').value,
+            sourceCategory: addSourceCat,
+            sourceSite: addSourceCat === 'website' ? (document.getElementById('mSourceSite')?.value || 'sportliveapi.com') : '',
+            sourceChannel: addSourceCat === 'website' ? addSourceChannel : '',
+            source: document.getElementById('mSourceNote')?.value || '',
+            requirements: document.getElementById('mReq').value,
+            owner: document.getElementById('mOwner')?.value || undefined
+          })
+        })
+        const data = await response.json()
+        if (!response.ok) {
+          notice = '邮箱要有效，并且至少选一项产品。'
+          render()
+          return
+        }
+        await load()
+        openId = data.lead.id
+        draft = makeDraft(data.lead)
+        section = 'leads'
+        backSection = 'leads'
+        notice = '卡片已建好。'
+        syncUrl()
+        render()
+      }
+    })
+
+    document.body.addEventListener('input', (event) => {
+      if (event.target.dataset.filter === 'q') {
+        filters.q = event.target.value
+        const rows = sortLeads(leads.filter((lead) => matchLead(lead, filters)))
+        const body = document.getElementById('leadRows')
+        const countEl = document.getElementById('leadCount')
+        if (body) body.innerHTML = leadTableRows(rows, hasActiveFilters() ? '没有符合当前筛选条件的线索。' : (filters.deal === 'follow' ? '目前没有待跟进的线索。' : '还没有线索。'), 'leads')
+        if (countEl) countEl.textContent = `共 ${rows.length} 条`
+        return
+      }
+      if (event.target.id === 'cq') {
+        customerQuery = event.target.value
+        const needle = customerQuery.trim().toLowerCase()
+        const rows = leads.filter((lead) => {
+          if (lead.dealState !== 'won') return false
+          if (!needle) return true
+          return [lead.email, lead.contact, lead.platform, lead.owner, names(PRODUCT, lead.products), sourceDetailText(lead)].join(' ').toLowerCase().includes(needle)
+        })
+        const body = document.getElementById('customerRows')
+        if (body) {
+          body.innerHTML = !rows.length
+            ? `<tr><td class="empty" colspan="6">${needle ? '没有符合的已成交客户。' : '还没有已成交客户。'}</td></tr>`
+            : rows.map((lead) => `
+                <tr data-open="${esc(lead.id)}" data-from="customers" role="link" tabindex="0" aria-label="${esc(lead.email)}">
+                  <td class="who-cell">
+                    <div class="who">${esc(lead.email)}</div>
+                    <div class="sub">${esc(lead.platform || lead.contact || lead.id)}</div>
+                  </td>
+                  <td class="src-cell">${sourceCell(lead)}</td>
+                  <td class="prod-cell">${esc(names(PRODUCT, lead.products))}</td>
+                  <td>${lead.monthlyFee ? `$${esc(lead.monthlyFee)}` : '—'}</td>
+                  <td>${esc(CADENCE[lead.payCadence] || '—')}</td>
+                  <td>${esc(lead.owner || '—')}</td>
+                </tr>`).join('')
+        }
+        return
+      }
+      if (!draft) return
+      const lead = leads.find((item) => item.id === openId)
+      if (event.target.id === 'platformInput') {
+        draft.platform = event.target.value
+        refreshDirtyUI()
+        return
+      }
+      if (event.target.id === 'monthlyFee') {
+        draft.monthlyFee = event.target.value
+        refreshDirtyUI()
+        return
+      }
+      if (event.target.id === 'sourceNoteInput') {
+        draft.source = event.target.value
+        refreshDirtyUI()
+      }
+    })
+
+    document.body.addEventListener('change', (event) => {
+      const filterKey = event.target.dataset.filter
+      if (filterKey && filterKey !== 'q') {
+        filters[filterKey] = event.target.value
+        syncUrl()
+        render()
+        return
+      }
+      if (event.target.id === 'owner' && draft) {
+        draft.owner = event.target.value
+        refreshDirtyUI()
+      }
+    })
+
+    document.body.addEventListener('keydown', (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key === 'Enter' && event.target.id === 'note') {
+        event.preventDefault()
+        document.getElementById('addNote')?.click()
+        return
+      }
+      if (event.key === 'Enter' && event.target.id === 'customCountryInput') {
+        event.preventDefault()
+        document.getElementById('addCountry')?.click()
+        return
+      }
+      if (event.key !== 'Enter' && event.key !== ' ') return
+      const row = event.target.closest('tr[data-open]')
+      if (!row) return
+      event.preventDefault()
+      row.click()
+    })
+
+    readUrl()
+    load()
+  </script>
+</body>
+</html>

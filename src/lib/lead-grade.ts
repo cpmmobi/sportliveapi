@@ -76,9 +76,9 @@ function result(grade: LeadGrade, reason: string): LeadGradeResult {
     return {
       grade,
       reason,
-      headline: `🟡 B 类 · 不发报价单，回起步价和两个问题（${reason}）`,
+      headline: `🟡 B 类 · 先不报价，先看站评估产品与覆盖范围（${reason}）`,
       nextStep:
-        '🟡 先不要发报价单。回起步价，并问：1. 这个网址是你自己的网站，还是你想做成类似的产品？ 2. 最先要上的是哪 1 到 3 个球类？如果只要频道，直接说频道。答上来再升为 A 类。',
+        '🟡 先不要报价。先拿到客户真实网站/App 或竞品参考站，评估匹配哪款产品及联赛覆盖需求，再确认首批范围或联调时间，确认清楚后再升为 A 类报价。',
     }
   }
   return {

@@ -7,6 +7,9 @@ import { isPublicWebsiteUrl } from '@/lib/public-website-url'
 import { sendLeadConfirmation } from '@/lib/lead-confirmation-mail'
 import { gradeLead } from '@/lib/lead-grade'
 import { buildLeadIcebreaker } from '@/lib/lead-icebreaker'
+import { saveIncomingLeadWithAttribution } from '@/lib/crm/leads'
+import type { LeadSaveResult, WebSourceChannel } from '@/lib/crm/types'
+import { sendAttributionLarkAlert } from '@/lib/lark-router'
 
 const DISPOSABLE_OR_FAKE_DOMAINS = new Set([
   'gmasl.com',
@@ -459,7 +462,7 @@ function generateFeishuSign(timestamp: number, secret: string): string {
 }
 
 // 发送消息到飞书群
-async function sendToFeishu(formData: ContactFormData, clientIP: string) {
+async function sendToFeishu(formData: ContactFormData, clientIP: string, leadUrl = '', repeatNote = '') {
   // 构建体育项目显示文本
   const sportsMap: Record<string, string> = {
     'all': '🏆 全部球类 (All Sports)',
@@ -610,6 +613,7 @@ ${formData.userSource ? formatUserSourceInfo(formData.userSource, clientIP) : '�
       platform: simpleData.platformInfo,
       targetCountries: simpleData.targetCountries,
       locale: simpleData.userSource?.uiLocale,
+      sourceSite: 'sportliveapi.com',
     })
     const formattedCountries = simpleData.targetCountries
       ? simpleData.targetCountries
@@ -649,6 +653,13 @@ ${leadGrade.nextStep}
     }
   }
 
+  if (leadUrl && message?.content && typeof message.content.text === 'string') {
+    message.content.text += `\n📋 线索卡片: ${leadUrl}`
+  }
+  if (repeatNote && message?.content && typeof message.content.text === 'string') {
+    message.content.text += `\n${repeatNote}`
+  }
+
   try {
     console.log('🔗 飞书机器人请求URL:', FEISHU_WEBHOOK_URL.replace(/hook\/[^?]*/, 'hook/***'))
     const payload: Record<string, unknown> = { ...message }
@@ -678,6 +689,68 @@ ${leadGrade.nextStep}
   } catch (error) {
     console.error('🔥 发送飞书消息时出错:', error)
     return { success: false, error: '网络错误' }
+  }
+}
+
+function classifyWebSource(
+  userSource: UserSourceInfo | undefined,
+  origin: string,
+  clientIP: string
+): { sourceSite: string; sourceChannel: WebSourceChannel; sourceDetail: string } {
+  let sourceSite = ''
+  for (const candidate of [userSource?.landingPage, origin]) {
+    if (!candidate) continue
+    try {
+      const host = new URL(candidate).hostname.replace(/^www\./i, '').toLowerCase()
+      if (host && host !== 'localhost' && host !== '127.0.0.1') {
+        sourceSite = host
+        break
+      }
+    } catch {}
+  }
+
+  const src = (userSource?.source || '').toLowerCase()
+  const med = (userSource?.medium || '').toLowerCase()
+  const ref = (userSource?.referrer || '').toLowerCase()
+
+  let sourceChannel: WebSourceChannel = 'other_web'
+  if (src.includes('chatgpt') || src.includes('openai') || ref.includes('chatgpt.com') || ref.includes('chat.openai.com')) {
+    sourceChannel = 'chatgpt'
+  } else if (
+    userSource?.gclid ||
+    userSource?.fbclid ||
+    med === 'cpc' ||
+    med === 'ppc' ||
+    med === 'paid' ||
+    med === 'paid_search' ||
+    med === 'display' ||
+    userSource?.keywordSource === 'paid'
+  ) {
+    sourceChannel = 'paid_ad'
+  } else if (
+    med === 'organic' ||
+    ['google', 'bing', 'baidu', 'sogou', '360', 'soso', 'shenma', 'yahoo', 'yandex', 'duckduckgo'].some((e) =>
+      src.includes(e)
+    )
+  ) {
+    sourceChannel = 'organic_search'
+  } else if (src === 'direct' || med === 'direct' || (!src && !ref)) {
+    sourceChannel = 'direct'
+  } else if (med === 'referral' || ref) {
+    sourceChannel = 'web_referral'
+  }
+
+  const detailParts = [
+    userSource?.source && userSource.source !== 'direct' ? userSource.source : '',
+    userSource?.campaign ? `活动:${userSource.campaign}` : '',
+    userSource?.keyword ? `关键词:${userSource.keyword}` : '',
+    clientIP,
+  ].filter(Boolean)
+
+  return {
+    sourceSite: sourceSite || 'sportliveapi.com',
+    sourceChannel,
+    sourceDetail: detailParts.join(' · '),
   }
 }
 
@@ -859,23 +932,88 @@ export async function POST(request: NextRequest) {
       })
     }
 
-    // 校验通过后立刻返回。飞书和确认信失败也不会改页面结果，放到响应之后再发，避免客户干等。
-    const delivery = Promise.all([
-      sendToFeishu(formData, clientIP),
-      sendLeadConfirmation({
-        to: formData.email,
-        locale: formData.userSource?.uiLocale,
-        contactMethod: 'contactMethod' in formData ? formData.contactMethod : formData.phone,
-      }),
-    ]).then(([feishuResult, mailResult]) => {
+    // 校验通过后立刻返回。建卡、飞书和确认信失败也不会改页面结果，放到响应之后再做，避免客户干等。
+    const origin = request.nextUrl.origin
+    const delivery = (async () => {
+      let leadUrl = ''
+      let saveResult: LeadSaveResult | null = null
+      if (!('formType' in formData)) {
+        try {
+          const webSource = classifyWebSource(formData.userSource, origin, clientIP)
+          saveResult = await saveIncomingLeadWithAttribution({
+            email: formData.email,
+            contact: formData.contactMethod,
+            platform: formData.platformInfo,
+            products: formData.useCase.split(',').map((item) => item.trim()).filter(Boolean),
+            sports: formData.sportsInterests || [],
+            regions: (formData.targetCountries || '').split(',').map((item) => item.trim()).filter(Boolean),
+            stage: formData.projectStage,
+            streamerType: formData.streamerType,
+            locale: formData.userSource?.uiLocale,
+            sourceCategory: 'website',
+            sourceSite: webSource.sourceSite,
+            sourceChannel: webSource.sourceChannel,
+            source: webSource.sourceDetail,
+            clientIP,
+            requirements: formData.requirements,
+          })
+          leadUrl = `${origin}/private/leads#${saveResult.lead.id}`
+        } catch (error) {
+          console.error('线索入库失败:', error)
+        }
+      }
+
+      const sendFeishuPromise = (async (): Promise<{ success: boolean; error?: string }> => {
+        if (saveResult?.attributed && saveResult.crossSite && !('formType' in formData)) {
+          const routed = await sendAttributionLarkAlert({
+            lead: saveResult.lead,
+            originalLead: saveResult.originalLead,
+            ownerSite: saveResult.ownerSite,
+            submittedSite: saveResult.submittedSite,
+            crossSite: true,
+            matchedBy: saveResult.matchedBy,
+            matchedLabel: saveResult.matchedLabel,
+            submittedEmail: formData.email,
+            submittedContact: formData.contactMethod,
+            submittedPlatform: formData.platformInfo,
+            submittedRequirements: formData.requirements,
+            submittedProducts: formData.useCase.split(',').map((item) => item.trim()).filter(Boolean),
+            clientIP,
+            crmUrl: leadUrl,
+            originalCrmUrl: saveResult.originalLead
+              ? `${origin}/private/leads#${saveResult.originalLead.id}`
+              : undefined,
+          })
+          if (routed.success) return { success: true }
+          console.warn('⚠️ 原归属站点机器人未配置或推送失败，降级推送到本站群:', routed)
+        }
+        const repeatNote =
+          saveResult?.attributed && !saveResult.crossSite && saveResult.originalLead
+            ? `🔁 同站再次留资（已新建卡片，关联原卡 ${saveResult.originalLead.id} · 命中：${saveResult.matchedLabel}）`
+            : ''
+        return sendToFeishu(formData, clientIP, leadUrl, repeatNote)
+      })()
+
+      const [feishuResult, mailResult] = await Promise.all([
+        sendFeishuPromise,
+        sendLeadConfirmation({
+          to: formData.email,
+          locale: formData.userSource?.uiLocale,
+          contactMethod: 'contactMethod' in formData ? formData.contactMethod : formData.phone,
+        }),
+      ])
       console.log('📤 推送结果:', {
         feishu: feishuResult.success ? '✅ 成功' : '❌ 失败',
         mail: mailResult.sent ? '✅ 确认信已发' : `❌ ${mailResult.error || '未发送'}`,
+        lead: leadUrl || '未建卡',
+        attribution: saveResult?.attributed
+          ? `${saveResult.ownerSite} (${saveResult.matchedBy})`
+          : '新线索',
       })
       if (!feishuResult.success) {
         console.error('⚠️ 飞书消息发送失败:', { feishu: feishuResult.error })
       }
-    }).catch((error) => {
+    })().catch((error) => {
       console.error('后台投递失败:', error)
     })
     waitUntil(delivery)

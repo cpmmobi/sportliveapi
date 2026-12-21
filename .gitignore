@@ -29,6 +29,7 @@ yarn-error.log*
 .env.development.local
 .env.test.local
 .env.production.local
+.env.vercel.import
 
 # Vercel
 .vercel
@@ -85,3 +86,6 @@ jspm_packages/
 # Temporary folders
 tmp/
 temp/
+
+# CRM lead cards. Customer data stays on the machine that runs the app.
+/data/crm-leads.json
