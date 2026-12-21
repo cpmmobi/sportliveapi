@@ -180,11 +180,26 @@ function extractIpsFromText(text: string): string[] {
   return matches.map((ip) => cleanPublicIp(ip)).filter(Boolean)
 }
 
+function isEmailOnlyContact(contact: string): boolean {
+  const lower = String(contact || '').trim().toLowerCase()
+  if (!lower) return false
+  return (
+    lower.includes('email only') ||
+    lower.includes('无 telegram') ||
+    lower.includes('请通过邮箱联系') ||
+    lower.includes('請透過郵箱') ||
+    lower.includes('請通過郵箱') ||
+    (lower.includes('no telegram') && lower.includes('whatsapp'))
+  )
+}
+
 function normalizeContactKey(contact: string): string {
   const raw = String(contact || '').trim()
   if (!raw) return ''
   const lower = raw.toLowerCase()
   if (['无', 'none', 'email', '邮箱', '待补充', 'n/a', '-'].includes(lower)) return ''
+  // 仅邮箱联系不是客户身份标识，不能拿来做跨客户归因
+  if (isEmailOnlyContact(raw)) return ''
 
   // Telegram handle
   const tgMatch =
@@ -445,11 +460,11 @@ function normalizeLead(raw: Lead & { status?: string; quoteState?: string }): Le
 }
 
 export function listCrmLeads(ownerFilter?: string) {
-  const filterEmail = (ownerFilter || '').trim().toLowerCase()
+  const filterEmail = canonicalOwner(ownerFilter)
   return withLeads((leads) => {
     const normalized = leads
       .map((lead) => normalizeLead(lead as Lead & { status?: string }))
-      .filter((lead) => !filterEmail || lead.owner.toLowerCase() === filterEmail)
+      .filter((lead) => !filterEmail || canonicalOwner(lead.owner) === filterEmail)
       .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
     return {
       ephemeral: crmStoreEphemeral(),
@@ -766,9 +781,7 @@ export function saveIncomingLeadWithAttribution(input: IncomingLeadInput): Promi
       pushEvent(
         lead,
         'mail',
-        submittedSite.includes('sportstreamhd')
-          ? '确认信已触发发送（SportStreamHD）'
-          : '确认信交给 support@sportliveapi.com 发送'
+        '确认信交给 support@sportliveapi.com 发送'
       )
     }
     leads.push(lead)

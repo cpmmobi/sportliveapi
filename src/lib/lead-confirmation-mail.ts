@@ -1,10 +1,8 @@
 import nodemailer from 'nodemailer'
+import { resolveSalesContact, type SalesContact } from '@/lib/sales-contact'
 
 type MailCopy = { subject: string; text: string; html: string }
 
-const ELON_TG = 'sla_elon'
-const ELON_TG_URL = 'https://t.me/sla_elon'
-const ELON_EMAIL = 'elon@sportliveapi.com'
 const SITE_URL = 'https://sportliveapi.com'
 
 function escapeHtml(value: string) {
@@ -58,41 +56,18 @@ function wrapHtml(locale: string, body: string) {
 </html>`
 }
 
-function contactBlockHtml(locale: string) {
-  if (locale === 'en') {
-    return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:20px 0;border:2px solid #141414;background:#FFF1F7;">
-  <tr>
-    <td style="width:6px;background:#FC0078;"></td>
-    <td style="padding:16px 18px;">
-      <p style="margin:0 0 8px 0;font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:#FC0078;font-weight:700;">Your Account Manager</p>
-      <p style="margin:0;font-size:15px;font-weight:700;color:#141414;">Elon</p>
-      <p style="margin:8px 0 0 0;font-size:14px;color:#141414;">Telegram: <a href="${ELON_TG_URL}" style="color:#FC0078;font-weight:700;text-decoration:none;">@${ELON_TG}</a></p>
-      <p style="margin:4px 0 0 0;font-size:14px;color:#141414;">Email: <a href="mailto:${ELON_EMAIL}" style="color:#FC0078;font-weight:700;text-decoration:none;">${ELON_EMAIL}</a></p>
-    </td>
-  </tr>
-</table>`
-  }
-  if (locale === 'zh-TW') {
-    return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:20px 0;border:2px solid #141414;background:#FFF1F7;">
-  <tr>
-    <td style="width:6px;background:#FC0078;"></td>
-    <td style="padding:16px 18px;">
-      <p style="margin:0 0 8px 0;font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:#FC0078;font-weight:700;">專屬商務對接</p>
-      <p style="margin:0;font-size:15px;font-weight:700;color:#141414;">Elon</p>
-      <p style="margin:8px 0 0 0;font-size:14px;color:#141414;">Telegram：<a href="${ELON_TG_URL}" style="color:#FC0078;font-weight:700;text-decoration:none;">@${ELON_TG}</a></p>
-      <p style="margin:4px 0 0 0;font-size:14px;color:#141414;">郵箱：<a href="mailto:${ELON_EMAIL}" style="color:#FC0078;font-weight:700;text-decoration:none;">${ELON_EMAIL}</a></p>
-    </td>
-  </tr>
-</table>`
-  }
+function contactBlockHtml(locale: string, manager: SalesContact) {
+  const title = locale === 'en' ? 'Your Account Manager' : locale === 'zh-TW' ? '專屬商務對接' : '专属商务对接'
+  const emailLabel = locale === 'en' ? 'Email: ' : locale === 'zh-TW' ? '郵箱：' : '邮箱：'
+  const telegramLabel = locale === 'en' ? 'Telegram: ' : 'Telegram：'
   return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:20px 0;border:2px solid #141414;background:#FFF1F7;">
   <tr>
     <td style="width:6px;background:#FC0078;"></td>
     <td style="padding:16px 18px;">
-      <p style="margin:0 0 8px 0;font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:#FC0078;font-weight:700;">专属商务对接</p>
-      <p style="margin:0;font-size:15px;font-weight:700;color:#141414;">Elon</p>
-      <p style="margin:8px 0 0 0;font-size:14px;color:#141414;">Telegram：<a href="${ELON_TG_URL}" style="color:#FC0078;font-weight:700;text-decoration:none;">@${ELON_TG}</a></p>
-      <p style="margin:4px 0 0 0;font-size:14px;color:#141414;">邮箱：<a href="mailto:${ELON_EMAIL}" style="color:#FC0078;font-weight:700;text-decoration:none;">${ELON_EMAIL}</a></p>
+      <p style="margin:0 0 8px 0;font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:#FC0078;font-weight:700;">${title}</p>
+      <p style="margin:0;font-size:15px;font-weight:700;color:#141414;">${escapeHtml(manager.name)}</p>
+      <p style="margin:8px 0 0 0;font-size:14px;color:#141414;">${telegramLabel}<a href="${manager.telegramUrl}" style="color:#FC0078;font-weight:700;text-decoration:none;">@${escapeHtml(manager.telegram)}</a></p>
+      <p style="margin:4px 0 0 0;font-size:14px;color:#141414;">${emailLabel}<a href="mailto:${escapeHtml(manager.email)}" style="color:#FC0078;font-weight:700;text-decoration:none;">${escapeHtml(manager.email)}</a></p>
     </td>
   </tr>
 </table>`
@@ -107,63 +82,64 @@ function channelFrom(contactMethod?: string): ContactChannel {
   return 'email'
 }
 
-function reachCopy(locale: string, channel: ContactChannel): { text: string; fallback: string } {
+function reachCopy(locale: string, channel: ContactChannel, manager: SalesContact): { text: string; fallback: string } {
+  const name = manager.name
   if (locale === 'en') {
     if (channel === 'telegram') {
       return {
-        text: 'Our account manager, Elon, will contact you at the first opportunity during business hours, 10:30–20:30 Singapore time (UTC+8), on the Telegram account you left. Please check message requests from people you have not saved, and allow others to find you by username so a direct message can get through.',
+        text: `Our account manager, ${name}, will contact you at the first opportunity during business hours, 10:30–20:30 Singapore time (UTC+8), on the Telegram account you left. Please check message requests from people you have not saved, and allow others to find you by username so a direct message can get through.`,
         fallback: 'If you prefer email, or do not receive the Telegram message, simply reply to this email. We are happy to continue the conversation here.',
       }
     }
     if (channel === 'whatsapp') {
       return {
-        text: 'Our account manager, Elon, will contact you at the first opportunity during business hours, 10:30–20:30 Singapore time (UTC+8), on the WhatsApp number you left. Please watch that number for a new message, and allow messages from unsaved numbers so ours can get through.',
+        text: `Our account manager, ${name}, will contact you at the first opportunity during business hours, 10:30–20:30 Singapore time (UTC+8), on the WhatsApp number you left. Please watch that number for a new message, and allow messages from unsaved numbers so ours can get through.`,
         fallback: 'If you prefer email, or do not receive the WhatsApp message, simply reply to this email. We are happy to continue the conversation here.',
       }
     }
     return {
-      text: 'You asked us to follow up by email. Our account manager, Elon, will continue with you in this mailbox. You are also welcome to add him on Telegram if that is more convenient.',
+      text: `You asked us to follow up by email. Our account manager, ${name}, will continue with you in this mailbox. You are also welcome to add them on Telegram if that is more convenient.`,
       fallback: 'Please reply to this email whenever you are ready. We are happy to continue the conversation here.',
     }
   }
   if (locale === 'zh-TW') {
     if (channel === 'telegram') {
       return {
-        text: '我們的商務負責人 Elon 將在新加坡時間（UTC+8）工作時段 10:30–20:30 內，第一時間透過您留下的 Telegram 與您聯繫。請留意 Telegram 的陌生人訊息請求，並允許他人透過用戶名搜尋到您、直接發起私聊，以免我們的訊息無法送達。',
+        text: `我們的商務負責人 ${name} 將在新加坡時間（UTC+8）工作時段 10:30–20:30 內，第一時間透過您留下的 Telegram 與您聯繫。請留意 Telegram 的陌生人訊息請求，並允許他人透過用戶名搜尋到您、直接發起私聊，以免我們的訊息無法送達。`,
         fallback: '若您更希望以郵件溝通，或未能收到 Telegram 訊息，直接回覆本郵件即可。我們同樣樂於在郵件中為您服務。',
       }
     }
     if (channel === 'whatsapp') {
       return {
-        text: '我們的商務負責人 Elon 將在新加坡時間（UTC+8）工作時段 10:30–20:30 內，第一時間透過您留下的 WhatsApp 與您聯繫。請留意該號碼的新訊息，並允許陌生號碼向您發送訊息，以免我們的訊息無法送達。',
+        text: `我們的商務負責人 ${name} 將在新加坡時間（UTC+8）工作時段 10:30–20:30 內，第一時間透過您留下的 WhatsApp 與您聯繫。請留意該號碼的新訊息，並允許陌生號碼向您發送訊息，以免我們的訊息無法送達。`,
         fallback: '若您更希望以郵件溝通，或未能收到 WhatsApp 訊息，直接回覆本郵件即可。我們同樣樂於在郵件中為您服務。',
       }
     }
     return {
-      text: '您選擇透過郵件與我們聯繫。我們的商務負責人 Elon 將直接在本郵箱與您對接。若您方便，也可以主動添加 Elon 的 Telegram，溝通會更快。',
+      text: `您選擇透過郵件與我們聯繫。我們的商務負責人 ${name} 將直接在本郵箱與您對接。若您方便，也可以主動添加 ${name} 的 Telegram，溝通會更快。`,
       fallback: '請直接回覆本郵件，我們會在郵件中繼續為您服務。',
     }
   }
   if (channel === 'telegram') {
     return {
-      text: '我们的商务负责人 Elon 将在新加坡时间（UTC+8）工作时段 10:30–20:30 内，第一时间通过您留下的 Telegram 与您联系。请留意 Telegram 的陌生人消息请求，并允许他人通过用户名搜索到您、直接发起私聊，以免我们的消息无法送达。',
+      text: `我们的商务负责人 ${name} 将在新加坡时间（UTC+8）工作时段 10:30–20:30 内，第一时间通过您留下的 Telegram 与您联系。请留意 Telegram 的陌生人消息请求，并允许他人通过用户名搜索到您、直接发起私聊，以免我们的消息无法送达。`,
       fallback: '若您更希望以邮件沟通，或未能收到 Telegram 消息，直接回复本邮件即可。我们同样乐于在邮件中为您服务。',
     }
   }
   if (channel === 'whatsapp') {
     return {
-      text: '我们的商务负责人 Elon 将在新加坡时间（UTC+8）工作时段 10:30–20:30 内，第一时间通过您留下的 WhatsApp 与您联系。请留意该号码的新消息，并允许陌生号码向您发送消息，以免我们的消息无法送达。',
+      text: `我们的商务负责人 ${name} 将在新加坡时间（UTC+8）工作时段 10:30–20:30 内，第一时间通过您留下的 WhatsApp 与您联系。请留意该号码的新消息，并允许陌生号码向您发送消息，以免我们的消息无法送达。`,
       fallback: '若您更希望以邮件沟通，或未能收到 WhatsApp 消息，直接回复本邮件即可。我们同样乐于在邮件中为您服务。',
     }
   }
   return {
-    text: '您选择通过邮件与我们联系。我们的商务负责人 Elon 将直接在本邮箱与您对接。若您方便，也可以主动添加 Elon 的 Telegram，沟通会更快。',
+    text: `您选择通过邮件与我们联系。我们的商务负责人 ${name} 将直接在本邮箱与您对接。若您方便，也可以主动添加 ${name} 的 Telegram，沟通会更快。`,
     fallback: '请直接回复本邮件，我们会在邮件中继续为您服务。',
   }
 }
 
-function copyFor(locale: string, channel: ContactChannel): MailCopy {
-  const reach = reachCopy(locale, channel)
+function copyFor(locale: string, channel: ContactChannel, manager: SalesContact): MailCopy {
+  const reach = reachCopy(locale, channel, manager)
   if (locale === 'en') {
     const text = `Dear Customer,
 
@@ -171,9 +147,9 @@ Thank you for contacting SportLiveAPI. We have received your enquiry and are pre
 
 ${reach.text}
 
-You are also welcome to contact Elon directly:
-Telegram: @${ELON_TG}
-Email: ${ELON_EMAIL}
+You are also welcome to contact ${manager.name} directly:
+Telegram: @${manager.telegram}
+Email: ${manager.email}
 
 ${reach.fallback}
 
@@ -185,7 +161,7 @@ SportLiveAPI Support
       `<p style="margin:0 0 16px 0;">Dear Customer,</p>
 <p style="margin:0 0 16px 0;">Thank you for contacting SportLiveAPI. We have received your enquiry and are preparing a tailored follow-up for you.</p>
 <p style="margin:0 0 16px 0;">${escapeHtml(reach.text)}</p>
-${contactBlockHtml(locale)}
+${contactBlockHtml(locale, manager)}
 <p style="margin:0 0 16px 0;">${escapeHtml(reach.fallback)}</p>
 <p style="margin:24px 0 0 0;">With kind regards,<br /><strong>SportLiveAPI Support</strong></p>`
     )
@@ -199,9 +175,9 @@ ${contactBlockHtml(locale)}
 
 ${reach.text}
 
-您也可以主動聯繫 Elon：
-Telegram：@${ELON_TG}
-郵箱：${ELON_EMAIL}
+您也可以主動聯繫 ${manager.name}：
+Telegram：@${manager.telegram}
+郵箱：${manager.email}
 
 ${reach.fallback}
 
@@ -215,7 +191,7 @@ SportLiveAPI 客戶支援
       `<p style="margin:0 0 16px 0;">尊敬的客戶，您好：</p>
 <p style="margin:0 0 16px 0;">感謝您聯繫 SportLiveAPI。我們已收到您的諮詢，並正在為您準備後續對接。</p>
 <p style="margin:0 0 16px 0;">${escapeHtml(reach.text)}</p>
-${contactBlockHtml(locale)}
+${contactBlockHtml(locale, manager)}
 <p style="margin:0 0 16px 0;">${escapeHtml(reach.fallback)}</p>
 <p style="margin:24px 0 0 0;">此致<br />敬禮</p>
 <p style="margin:16px 0 0 0;"><strong>SportLiveAPI 客戶支援</strong></p>`
@@ -229,9 +205,9 @@ ${contactBlockHtml(locale)}
 
 ${reach.text}
 
-您也可以主动联系 Elon：
-Telegram：@${ELON_TG}
-邮箱：${ELON_EMAIL}
+您也可以主动联系 ${manager.name}：
+Telegram：@${manager.telegram}
+邮箱：${manager.email}
 
 ${reach.fallback}
 
@@ -245,7 +221,7 @@ SportLiveAPI 客户支持
     `<p style="margin:0 0 16px 0;">尊敬的客户，您好：</p>
 <p style="margin:0 0 16px 0;">感谢您联系 SportLiveAPI。我们已收到您的咨询，并正在为您准备后续对接。</p>
 <p style="margin:0 0 16px 0;">${escapeHtml(reach.text)}</p>
-${contactBlockHtml(locale)}
+${contactBlockHtml(locale, manager)}
 <p style="margin:0 0 16px 0;">${escapeHtml(reach.fallback)}</p>
 <p style="margin:24px 0 0 0;">此致<br />敬礼</p>
 <p style="margin:16px 0 0 0;"><strong>SportLiveAPI 客户支持</strong></p>`
@@ -257,6 +233,7 @@ export async function sendLeadConfirmation(input: {
   to: string
   locale?: string
   contactMethod?: string
+  owner?: string
 }): Promise<{ sent: boolean; error?: string }> {
   const host = process.env.SMTP_HOST
   const user = process.env.SMTP_USER
@@ -266,9 +243,10 @@ export async function sendLeadConfirmation(input: {
     return { sent: false, error: 'missing_smtp' }
   }
 
+  const manager = resolveSalesContact(input.owner)
   const port = Number(process.env.SMTP_PORT || 465)
   const locale = input.locale === 'en' || input.locale === 'zh-TW' ? input.locale : 'zh'
-  const copy = copyFor(locale, channelFrom(input.contactMethod))
+  const copy = copyFor(locale, channelFrom(input.contactMethod), manager)
   const transporter = nodemailer.createTransport({
     host,
     port,
@@ -283,7 +261,7 @@ export async function sendLeadConfirmation(input: {
     await transporter.sendMail({
       from: `SportLiveAPI Support <${user}>`,
       to: input.to,
-      replyTo: process.env.SMTP_REPLY_TO || ELON_EMAIL,
+      replyTo: manager.email,
       envelope: { from: user, to: input.to },
       subject: copy.subject,
       text: copy.text,

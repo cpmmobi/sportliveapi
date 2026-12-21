@@ -10,6 +10,7 @@ import { buildLeadIcebreaker } from '@/lib/lead-icebreaker'
 import { saveIncomingLeadWithAttribution } from '@/lib/crm/leads'
 import type { LeadSaveResult, WebSourceChannel } from '@/lib/crm/types'
 import { sendAttributionLarkAlert } from '@/lib/lark-router'
+import { resolveSalesContact } from '@/lib/sales-contact'
 
 const DISPOSABLE_OR_FAKE_DOMAINS = new Set([
   'gmasl.com',
@@ -932,37 +933,38 @@ export async function POST(request: NextRequest) {
       })
     }
 
-    // 校验通过后立刻返回。建卡、飞书和确认信失败也不会改页面结果，放到响应之后再做，避免客户干等。
+    // 先入库并完成归因，成功页和确认信才能显示对应销售。飞书和确认信仍放到响应之后。
     const origin = request.nextUrl.origin
-    const delivery = (async () => {
-      let leadUrl = ''
-      let saveResult: LeadSaveResult | null = null
-      if (!('formType' in formData)) {
-        try {
-          const webSource = classifyWebSource(formData.userSource, origin, clientIP)
-          saveResult = await saveIncomingLeadWithAttribution({
-            email: formData.email,
-            contact: formData.contactMethod,
-            platform: formData.platformInfo,
-            products: formData.useCase.split(',').map((item) => item.trim()).filter(Boolean),
-            sports: formData.sportsInterests || [],
-            regions: (formData.targetCountries || '').split(',').map((item) => item.trim()).filter(Boolean),
-            stage: formData.projectStage,
-            streamerType: formData.streamerType,
-            locale: formData.userSource?.uiLocale,
-            sourceCategory: 'website',
-            sourceSite: webSource.sourceSite,
-            sourceChannel: webSource.sourceChannel,
-            source: webSource.sourceDetail,
-            clientIP,
-            requirements: formData.requirements,
-          })
-          leadUrl = `${origin}/private/leads#${saveResult.lead.id}`
-        } catch (error) {
-          console.error('线索入库失败:', error)
-        }
+    let leadUrl = ''
+    let saveResult: LeadSaveResult | null = null
+    if (!('formType' in formData)) {
+      try {
+        const webSource = classifyWebSource(formData.userSource, origin, clientIP)
+        saveResult = await saveIncomingLeadWithAttribution({
+          email: formData.email,
+          contact: formData.contactMethod,
+          platform: formData.platformInfo,
+          products: formData.useCase.split(',').map((item) => item.trim()).filter(Boolean),
+          sports: formData.sportsInterests || [],
+          regions: (formData.targetCountries || '').split(',').map((item) => item.trim()).filter(Boolean),
+          stage: formData.projectStage,
+          streamerType: formData.streamerType,
+          locale: formData.userSource?.uiLocale,
+          sourceCategory: 'website',
+          sourceSite: webSource.sourceSite,
+          sourceChannel: webSource.sourceChannel,
+          source: webSource.sourceDetail,
+          clientIP,
+          requirements: formData.requirements,
+        })
+        leadUrl = `${origin}/private/leads#${saveResult.lead.id}`
+      } catch (error) {
+        console.error('线索入库失败:', error)
       }
+    }
+    const manager = resolveSalesContact(saveResult?.lead.owner || 'elon@sportliveapi.com')
 
+    const delivery = (async () => {
       const sendFeishuPromise = (async (): Promise<{ success: boolean; error?: string }> => {
         if (saveResult?.attributed && saveResult.crossSite && !('formType' in formData)) {
           const routed = await sendAttributionLarkAlert({
@@ -1000,6 +1002,7 @@ export async function POST(request: NextRequest) {
           to: formData.email,
           locale: formData.userSource?.uiLocale,
           contactMethod: 'contactMethod' in formData ? formData.contactMethod : formData.phone,
+          owner: manager.email,
         }),
       ])
       console.log('📤 推送结果:', {
@@ -1020,7 +1023,8 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: '咨询提交成功！我们将在新加坡时间（UTC+8）工作时段 10:30–20:30 内，第一时间与您联系并提供报价。'
+      message: '咨询提交成功！我们将在新加坡时间（UTC+8）工作时段 10:30–20:30 内，第一时间与您联系并提供报价。',
+      manager,
     })
   } catch (error) {
     console.error('💥 处理表单提交时出错:', error)

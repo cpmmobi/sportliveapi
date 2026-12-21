@@ -52,6 +52,8 @@
 
     .btn.danger { border-color:#DC2626; color:#DC2626; background:#fff; }
     .btn.danger:hover { background:#FEF2F2; }
+    .row-delete { border:1px solid #DC2626; background:#fff; color:#DC2626; font-size:12px; font-weight:700; padding:4px 8px; cursor:pointer; }
+    .row-delete:hover { background:#FEF2F2; }
 
     .main { flex:1; min-width:0; }
     .banner { margin:0; padding:10px 24px; background:#FFF6E8; border-bottom:1px solid #E6D3A8; font-size:13px; line-height:1.5; }
@@ -293,7 +295,7 @@
     let filters = { q: '', customerType: '', quote: '', deal: 'follow', lostReason: '', grade: '', sourceCat: '', sourceChannel: '', sourceSite: '', owner: '' }
 
     function isAdmin() {
-      return !me || me.role === 'admin'
+      return me?.role === 'admin'
     }
 
     function shortOwner(email) {
@@ -617,6 +619,7 @@
 
     function leadTableHead() {
       const ownerTh = isAdmin() ? '<th>负责销售</th>' : ''
+      const deleteTh = isAdmin() ? '<th>操作</th>' : ''
       return `<thead><tr>
         <th>客户</th>
         <th>等级</th>
@@ -628,11 +631,12 @@
         <th>目标国家</th>
         <th>报价</th>
         <th>成交状态</th>
+        ${deleteTh}
       </tr></thead>`
     }
 
     function leadTableRows(rows, emptyText, fromSection) {
-      const cols = isAdmin() ? 10 : 9
+      const cols = isAdmin() ? 11 : 9
       if (!rows.length) {
         return `<tr><td class="empty" colspan="${cols}">${esc(emptyText)}</td></tr>`
       }
@@ -651,6 +655,7 @@
           <td class="country-cell">${esc(countryText(lead))}</td>
           <td>${quoteTag(lead)}</td>
           <td>${dealTag(lead)}</td>
+          ${isAdmin() ? `<td><button type="button" class="row-delete" data-delete="${esc(lead.id)}">删除</button></td>` : ''}
         </tr>`).join('')
     }
 
@@ -1195,6 +1200,30 @@
       if (event.target.id === 'resetFilters') {
         filters = { q: '', customerType: '', quote: '', deal: 'follow', lostReason: '', grade: '', sourceCat: '', sourceChannel: '', sourceSite: '', owner: '' }
         syncUrl()
+        render()
+        return
+      }
+
+      const deleteBtn = event.target.closest('[data-delete]')
+      if (deleteBtn && isAdmin()) {
+        const id = deleteBtn.dataset.delete
+        const lead = leads.find((item) => item.id === id)
+        if (!lead) return
+        const ok = confirm(`确定要永久删除这条线索吗？\n\n${lead.email}（${lead.id}）\n此操作不可恢复，建议仅用于清理测试线索。`)
+        if (!ok) return
+        deleteBtn.disabled = true
+        const response = await fetch(`/api/leads/${encodeURIComponent(lead.id)}`, { method: 'DELETE' })
+        if (!response.ok) {
+          notice = response.status === 403 ? '只有管理员才能删除线索。' : '删除失败，请重试。'
+          render()
+          return
+        }
+        leads = leads.filter((item) => item.id !== lead.id)
+        if (openId === lead.id) {
+          openId = ''
+          draft = null
+        }
+        notice = ''
         render()
         return
       }

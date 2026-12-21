@@ -24,33 +24,14 @@ interface BrandProfile {
 
 function resolveSenderBrand(fromEmail?: string): BrandProfile {
   const normalized = (fromEmail || '').trim().toLowerCase()
-  if (normalized.includes('sportstreamhd') || normalized.startsWith('bibby@')) {
-    return {
-      brandName: 'SportStreamHD',
-      brandUpper: 'SPORTSTREAMHD',
-      managerName: 'Bibby',
-      tgHandle: 'smash_36',
-      tgUrl: 'https://t.me/smash_36',
-      email: normalized || 'bibby@sportliveapi.com',
-      siteUrl: 'https://www.sportstreamhd.com',
-      docsUrl: () => 'https://www.sportstreamhd.com/api-console',
-      accent: '#0066CC',
-      pageBg: '#F1F5FA',
-      cardBg: '#EFF6FF',
-      tagline: {
-        en: 'SportStreamHD · HD Sports Broadcast Delivery',
-        'zh-TW': 'SportStreamHD · 高清體育賽事直播流服務',
-        zh: 'SportStreamHD · 高清体育赛事直播流服务',
-      },
-    }
-  }
+  const isBibby = normalized.startsWith('bibby@') || normalized.includes('sportstreamhd')
   return {
     brandName: 'SportLiveAPI',
     brandUpper: 'SPORTLIVE API',
-    managerName: 'Elon',
-    tgHandle: 'sla_elon',
-    tgUrl: 'https://t.me/sla_elon',
-    email: normalized || 'elon@sportliveapi.com',
+    managerName: isBibby ? 'Bibby' : 'Elon',
+    tgHandle: isBibby ? 'smash_36' : 'sla_elon',
+    tgUrl: isBibby ? 'https://t.me/smash_36' : 'https://t.me/sla_elon',
+    email: normalized || (isBibby ? 'bibby@sportliveapi.com' : 'elon@sportliveapi.com'),
     siteUrl: 'https://sportliveapi.com',
     docsUrl: (locale) => `https://sportliveapi.com/${locale}/docs`,
     accent: '#FC0078',

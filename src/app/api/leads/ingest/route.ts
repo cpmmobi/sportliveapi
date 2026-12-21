@@ -1,6 +1,9 @@
 import { createHash, timingSafeEqual } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
+import { waitUntil } from '@vercel/functions'
 import { saveIncomingLeadWithAttribution } from '@/lib/crm/leads'
+import { sendLeadConfirmation } from '@/lib/lead-confirmation-mail'
+import { resolveSalesContact } from '@/lib/sales-contact'
 import {
   SOURCE_CATEGORIES,
   WEB_SOURCE_CHANNELS,
@@ -206,8 +209,23 @@ export async function POST(request: NextRequest) {
     source: String(body.source || fallbackSource || sourceSite),
     clientIP,
     requirements,
-    confirmationSent: Boolean(body.confirmationSent),
+    confirmationSent: true,
   })
+
+  if (body.confirmationSent !== true) {
+    waitUntil(
+      sendLeadConfirmation({
+        to: email,
+        locale: String(body.locale || 'zh'),
+        contactMethod: contact,
+        owner: result.lead.owner,
+      }).then((mailResult) => {
+        if (!mailResult.sent) {
+          console.error('主站确认信发送失败:', mailResult.error)
+        }
+      })
+    )
+  }
 
   // 跨站归因命中：由主站 CRM 直接推送给原归属站点的 Lark 机器人，调用方站点不再推自己的群
   let larkRoutedByCrm = false
@@ -251,6 +269,8 @@ export async function POST(request: NextRequest) {
       submittedSite: result.submittedSite,
       crossSite: result.crossSite,
       larkRoutedByCrm,
+      owner: result.lead.owner,
+      manager: resolveSalesContact(result.lead.owner),
     },
     201
   )

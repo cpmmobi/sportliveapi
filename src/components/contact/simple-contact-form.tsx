@@ -126,6 +126,12 @@ export default function SimpleContactForm({
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isSubmitted, setIsSubmitted] = useState(false)
+  const [manager, setManager] = useState({
+    name: 'Elon',
+    email: 'elon@sportliveapi.com',
+    telegram: 'sla_elon',
+    telegramUrl: 'https://t.me/sla_elon',
+  })
 
   const productOptions = [
     {
@@ -480,6 +486,14 @@ export default function SimpleContactForm({
 
       const result = await response.json()
       if (result.success) {
+        if (result.manager?.name && result.manager?.email && result.manager?.telegram) {
+          setManager({
+            name: result.manager.name,
+            email: result.manager.email,
+            telegram: result.manager.telegram,
+            telegramUrl: result.manager.telegramUrl || `https://t.me/${result.manager.telegram}`,
+          })
+        }
         setIsSubmitted(true)
         trackFormSubmit('contact_form', true)
       } else {
@@ -519,7 +533,35 @@ export default function SimpleContactForm({
             '我們會在新加坡時間（UTC+8）工作時段 10:30–20:30 內，第一時間透過你留下的 Telegram、WhatsApp 或信箱聯繫你，並提供報價與測試安排。'
           )}
         </p>
-        <div className="mt-6 border border-brand-line bg-brand-paper p-5">
+        <div className="mt-6 border-2 border-brand-ink bg-brand-tint/70 p-5">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-brand-primary">
+            {l(locale, '专属客户经理', 'YOUR ACCOUNT MANAGER', '專屬客戶經理')}
+          </p>
+          <p className="mt-1.5 text-base font-bold text-brand-ink">{manager.name}</p>
+          <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1.5 text-xs text-brand-ink sm:text-sm">
+            <span>
+              Telegram:{' '}
+              <a
+                href={manager.telegramUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-bold text-brand-primary hover:underline"
+              >
+                @{manager.telegram}
+              </a>
+            </span>
+            <span>
+              {l(locale, '邮箱：', 'Email: ', '信箱：')}
+              <a
+                href={`mailto:${manager.email}`}
+                className="font-bold text-brand-primary hover:underline"
+              >
+                {manager.email}
+              </a>
+            </span>
+          </div>
+        </div>
+        <div className="mt-4 border border-brand-line bg-brand-paper p-5">
           <h3 className="text-xs font-bold uppercase tracking-wider text-brand-ink">
             {l(locale, '接下来会发生什么', 'What Happens Next', '接下來會發生什麼')}
           </h3>

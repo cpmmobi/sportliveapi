@@ -230,7 +230,7 @@ export function resolveBrandManager(sourceSite?: string): {
   const site = (sourceSite || '').trim().toLowerCase()
   if (site.includes('sportstreamhd')) {
     return {
-      brandName: 'SportStreamHD',
+      brandName: 'SportLiveAPI',
       managerName: 'Bibby',
       email: 'bibby@sportliveapi.com',
       telegram: 'smash_36',

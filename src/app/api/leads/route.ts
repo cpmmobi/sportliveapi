@@ -29,7 +29,8 @@ function noStore(body: unknown, status = 200) {
 export async function GET(request: NextRequest) {
   const session = getQuoteSession(request)
   if (!session) return deny()
-  const ownerFilter = session.role === 'sales' ? session.email : undefined
+  // 销售只能看自己的线索；邮箱缺失时不回落成“看全部”
+  const ownerFilter = session.role === 'sales' ? session.email || '__no_sales_email__' : undefined
   const data = await listCrmLeads(ownerFilter)
   return noStore({ ...data, me: session })
 }
