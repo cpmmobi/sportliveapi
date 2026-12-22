@@ -8,12 +8,13 @@ export const DEAL_STATES = ['pending', 'open', 'won', 'lost'] as const
 export type DealState = (typeof DEAL_STATES)[number]
 
 export const LOST_REASONS = [
-  '无效线索',
   '预算低',
-  '未知原因',
   '疑似竞争对手',
   '客户有其他需求',
+  '客户已读未回',
+  '无法联系上客户',
 ] as const
+export const RETIRED_LOST_REASONS = ['无效线索', '未知原因'] as const
 export type LostReason = (typeof LOST_REASONS)[number]
 
 export const SOURCE_CATEGORIES = [
@@ -39,7 +40,16 @@ export type WebSourceChannel = (typeof WEB_SOURCE_CHANNELS)[number]
 export const PAY_CADENCES = ['month', 'quarter', 'half'] as const
 export type PayCadence = (typeof PAY_CADENCES)[number]
 
-export const CUSTOMER_TYPES = ['sportsbook', 'live_sports', 'obs_host', 'tv'] as const
+export const CUSTOMER_TYPES = [
+  'sportsbook',
+  'live_sports',
+  'obs_host',
+  'tv',
+  'competitor',
+  'score_data',
+  'animation_live',
+  'junk',
+] as const
 export type CustomerType = (typeof CUSTOMER_TYPES)[number]
 
 export const REGION_CODES = [
@@ -104,7 +114,7 @@ export interface Lead {
   infoProvided: boolean
   quoteState: QuoteState
   dealState: DealState
-  lostReason: LostReason | ''
+  lostReason: LostReason | '无效线索' | ''
   owner: string
   monthlyFee: string
   payCadence: PayCadence | ''

@@ -65,6 +65,10 @@ const CUSTOMER_TYPE_LABEL: Record<CustomerType, string> = {
   live_sports: '体育直播类',
   obs_host: 'OBS主播',
   tv: 'TV客户',
+  competitor: '竞争对手',
+  score_data: '比分数据类',
+  animation_live: '动画直播类',
+  junk: '垃圾假线索',
 }
 
 const REGION_LABEL: Record<string, string> = {
@@ -119,10 +123,11 @@ const WEB_CHANNEL_LABEL: Record<WebSourceChannel, string> = {
   other_web: '其他',
 }
 
-const LEGACY_LOST_MAP: Record<string, LostReason> = {
+const LEGACY_LOST_MAP: Record<string, LostReason | '无效线索'> = {
   预算不够: '预算低',
   已有频道: '客户有其他需求',
-  无回复: '未知原因',
+  无回复: '客户已读未回',
+  未知原因: '客户已读未回',
   只是问问: '无效线索',
   改期: '客户有其他需求',
 }
@@ -300,9 +305,10 @@ function pushEvent(lead: Lead, kind: Lead['events'][number]['kind'], text: strin
   if (lead.events.length > 100) lead.events.splice(0, lead.events.length - 100)
 }
 
-function normalizeLostReason(value: unknown): LostReason | '' {
+function normalizeLostReason(value: unknown): LostReason | '无效线索' | '' {
   const text = String(value || '').trim()
   if ((LOST_REASONS as readonly string[]).includes(text)) return text as LostReason
+  if (text === '无效线索') return '无效线索'
   if (text in LEGACY_LOST_MAP) return LEGACY_LOST_MAP[text]
   return ''
 }
@@ -407,8 +413,8 @@ function normalizeLead(raw: Lead & { status?: string; quoteState?: string }): Le
     dealState = 'pending'
   }
 
-  const lostReason: LostReason | '' =
-    dealState === 'lost' ? normalizeLostReason(raw.lostReason) || '未知原因' : ''
+  const lostReason: Lead['lostReason'] =
+    dealState === 'lost' ? (normalizeLostReason(raw.lostReason) as Lead['lostReason']) : ''
 
   const payCadence: PayCadence | '' =
     raw.payCadence && PAY_CADENCES.includes(raw.payCadence) ? raw.payCadence : ''
@@ -882,13 +888,18 @@ export function updateCrmLead(id: string, patch: LeadPatch) {
       lead.dealState === 'pending' &&
       (patch.quoteState === 'quoted' || Boolean((patch.event || '').trim()))
     const nextDeal = autoOpen ? 'open' : mappedDeal
-    let nextLostReason: LostReason | '' = ''
+    let nextLostReason: Lead['lostReason'] = ''
     if (nextDeal === 'lost') {
       const candidate = patch.lostReason !== undefined ? patch.lostReason : lead.lostReason
-      if (!(LOST_REASONS as readonly string[]).includes(candidate)) {
+      const keepingRetired = candidate === lead.lostReason && candidate === '无效线索'
+      if (!(LOST_REASONS as readonly string[]).includes(candidate) && !keepingRetired) {
         return { error: 'lost_reason' as const }
       }
-      nextLostReason = candidate as LostReason
+      nextLostReason = candidate as Lead['lostReason']
+      const changingToOtherNeed = nextLostReason === '客户有其他需求' && lead.lostReason !== '客户有其他需求'
+      if (changingToOtherNeed && !(patch.note || '').trim()) {
+        return { error: 'note_required' as const }
+      }
     }
 
     if (patch.owner !== undefined) {

@@ -189,7 +189,16 @@
     .checks { display:flex; flex-wrap:wrap; gap:8px 14px; }
     .checks label { margin:0; font-weight:500; font-size:13px; display:inline-flex; align-items:center; gap:5px; }
     .checks input { width:auto; }
+    .contact-box { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; }
+    .contact-box a { color:var(--pink); font-weight:700; text-decoration:none; }
+    .contact-box a:hover { text-decoration:underline; }
+    .contact-copy { border:1px solid #D5CED0; background:#fff; color:var(--ink); font-size:11px; font-weight:700; padding:2px 7px; cursor:pointer; }
+    .who-cell .contact-box { margin-top:2px; }
+    .who-cell .sub { white-space:normal; }
     .form { max-width:760px; }
+    .paste-box { margin:0 0 8px; padding:12px; background:#FAF8F9; border:1px solid var(--line); }
+    .paste-box textarea { min-height:120px; }
+    .paste-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
 
     @media (max-width: 1080px) {
       .stats { grid-template-columns:1fr 1fr; }
@@ -231,7 +240,7 @@
     </section>
   </div>
   <script>
-    const LOST_REASONS = ['无效线索', '预算低', '未知原因', '疑似竞争对手', '客户有其他需求']
+    const LOST_REASONS = ['预算低', '疑似竞争对手', '客户有其他需求', '客户已读未回', '无法联系上客户']
     const SOURCE_CAT = {
       website: '官网留资',
       referral: '客户转介绍',
@@ -262,7 +271,11 @@
       sportsbook: 'Sportbook',
       live_sports: '体育直播类',
       obs_host: 'OBS主播',
-      tv: 'TV客户'
+      tv: 'TV客户',
+      competitor: '竞争对手',
+      score_data: '比分数据类',
+      animation_live: '动画直播类',
+      junk: '垃圾假线索'
     }
     const STAGE = {
       live_traffic: '已上线运营', ready_soon: '开发收尾', in_development: '研发进行中', evaluating: '立项筹备期'
@@ -292,6 +305,7 @@
     let showFilters = false
     let addSourceCat = 'referral'
     let addSourceChannel = 'direct'
+    let addPasteText = ''
     let filters = { q: '', customerType: '', quote: '', deal: 'follow', lostReason: '', grade: '', sourceCat: '', sourceChannel: '', sourceSite: '', owner: '' }
 
     function isAdmin() {
@@ -431,7 +445,7 @@
     }
 
     function knownSites() {
-      const set = new Set(['sportliveapi.com'])
+      const set = new Set(['sportliveapi.com', 'sportstreamhd.com', 'multisportsapi.com'])
       leads.forEach((lead) => {
         if (lead.sourceSite) set.add(lead.sourceSite)
       })
@@ -498,6 +512,52 @@
       const preset = PRESETS.find((item) => item.id === id)
       if (!preset) return 0
       return leads.filter((lead) => matchLead(lead, { q: '', ...preset.patch })).length
+    }
+
+    async function copyText(text) {
+      try {
+        await navigator.clipboard.writeText(text)
+        return true
+      } catch {
+        const area = document.createElement('textarea')
+        area.value = text
+        area.setAttribute('readonly', '')
+        area.style.position = 'fixed'
+        area.style.left = '-9999px'
+        document.body.appendChild(area)
+        area.select()
+        const ok = document.execCommand('copy')
+        area.remove()
+        return ok
+      }
+    }
+
+    function parseContact(contact) {
+      const raw = String(contact || '').trim()
+      const tg = raw.match(/t\.me\/([A-Za-z0-9_]{4,32})/i)
+        || raw.match(/telegram\s*[:：]?\s*@?([A-Za-z0-9_]{4,32})/i)
+        || raw.match(/^@([A-Za-z0-9_]{4,32})$/)
+      const digits = raw.replace(/\D/g, '')
+      const wa = (!tg && (/whatsapp/i.test(raw) || (/^\+?\d[\d\s-]{6,}$/.test(raw) && digits.length >= 7 && digits.length <= 16)))
+        ? digits
+        : ''
+      return { raw, tg: tg ? tg[1] : '', wa }
+    }
+
+    function contactHtml(contact, fallback) {
+      const parsed = parseContact(contact)
+      if (!parsed.raw) return `<span class="sub">${esc(fallback || '—')}</span>`
+      const href = parsed.tg
+        ? `https://t.me/${encodeURIComponent(parsed.tg)}`
+        : parsed.wa
+          ? `https://wa.me/${parsed.wa}`
+          : ''
+      const label = parsed.tg ? '打开 Telegram' : parsed.wa ? '打开 WhatsApp' : ''
+      return `<span class="contact-box">
+        ${href ? `<a class="contact-link" href="${esc(href)}" target="_blank" rel="noopener">${esc(parsed.raw)}</a>` : `<span>${esc(parsed.raw)}</span>`}
+        <button type="button" class="contact-copy" data-copy-contact="${esc(parsed.raw)}">复制</button>
+        ${href ? `<a class="contact-link" href="${esc(href)}" target="_blank" rel="noopener">${label}</a>` : ''}
+      </span>`
     }
 
     function typeTag(lead) {
@@ -644,7 +704,7 @@
         <tr class="${rowTone(lead)}" data-open="${esc(lead.id)}" data-from="${esc(fromSection)}" role="link" tabindex="0" aria-label="${esc(lead.email)}">
           <td class="who-cell">
             <div class="who">${esc(lead.email)}</div>
-            <div class="sub">${esc(lead.contact || lead.platform || lead.id)}</div>
+            <div class="sub">${lead.contact ? contactHtml(lead.contact) : esc(lead.platform || lead.id)}</div>
           </td>
           <td><span class="grade ${esc(lead.grade)}">${esc(lead.grade)}</span></td>
           <td class="src-cell">${sourceCell(lead)}</td>
@@ -790,7 +850,7 @@
             <tr data-open="${esc(lead.id)}" data-from="customers" role="link" tabindex="0" aria-label="${esc(lead.email)}">
               <td class="who-cell">
                 <div class="who">${esc(lead.email)}</div>
-                <div class="sub">${esc(lead.platform || lead.contact || lead.id)}</div>
+                <div class="sub">${lead.contact ? contactHtml(lead.contact) : esc(lead.platform || lead.id)}</div>
               </td>
               <td class="src-cell">${sourceCell(lead)}</td>
               <td class="prod-cell">${esc(names(PRODUCT, lead.products))}</td>
@@ -857,6 +917,7 @@
             <div class="pill-group">
               ${LOST_REASONS.map((reason) => `<button type="button" class="pill ${d.lostReason === reason ? 'on' : ''}" data-pick-lost="${esc(reason)}">${esc(reason)}</button>`).join('')}
             </div>
+            ${d.lostReason === '客户有其他需求' ? '<p class="hint" style="margin:10px 0 0">选了“客户有其他需求”后，请先在下方记一笔，写明客户要什么，再保存。</p>' : ''}
           </div>`
         : ''
       const wonBox = d.dealState === 'won'
@@ -896,7 +957,7 @@
                 <h2>客户资料</h2>
                 <p class="meta">${esc(lead.id)} · 提交 ${esc(when(lead.createdAt))} · 最后跟进 ${esc(lead.lastFollowUpAt ? when(lead.lastFollowUpAt) : '尚未跟进')} · ${esc(lead.gradeReason)}</p>
                 <dl>
-                  <dt>联系方式</dt><dd>${esc(lead.contact || '—')}</dd>
+                  <dt>联系方式</dt><dd>${lead.contact ? contactHtml(lead.contact) : '—'}</dd>
                   <dt>网站 / 工作室</dt><dd>${esc(lead.platform || '还没给')}</dd>
                   <dt>意向产品</dt><dd>${esc(names(PRODUCT, lead.products))}</dd>
                   <dt>球类</dt><dd>${esc(names(SPORT, lead.sports))}</dd>
@@ -1004,6 +1065,201 @@
         `<label><input type="checkbox" name="${name}" value="${id}" /> ${label}</label>`).join('')
     }
 
+    const PASTE_LABELS = [
+      '邮箱地址', '联系方式', '联系电话', '意向产品', '使用场景', '服务需求', '项目阶段',
+      '目标观众主要所在地', '关注的体育项目', '感兴趣的体育项目', '网站网址', '工作室名称',
+      '平台信息', '现有产品链接', '补充需求说明', '详细需求说明', '特殊需求', '其他需求',
+      '当前站点语言', '语言', '公司名称', '联系人'
+    ]
+
+    function pastePlain(text) {
+      return String(text || '').replace(/\r/g, '').replace(/\*\*/g, '')
+    }
+
+    function pasteFieldLine(line) {
+      const plain = pastePlain(line).trim()
+      if (!plain) return false
+      if (/^(📊|⏰|🗣|💡|🚀 请及时|🚀 当天|🟢|🟡|🔵|⚪)/.test(plain)) return true
+      return PASTE_LABELS.some((label) => plain.includes(label) && /[:：]/.test(plain))
+    }
+
+    function labeledPasteValue(text, labels, multiline) {
+      const lines = pastePlain(text).split('\n')
+      for (let i = 0; i < lines.length; i += 1) {
+        const line = lines[i].trim()
+        const label = labels.find((item) => {
+          if (item === '语言') return /(^|[^站台])语言[:：]/.test(line) || line.includes('**语言')
+          return line.includes(item)
+        })
+        if (!label) continue
+        const at = line.indexOf(label)
+        let value = line.slice(at + label.length).replace(/^[:：\s]+/, '').trim()
+        if (multiline) {
+          const extra = []
+          for (let j = i + 1; j < lines.length; j += 1) {
+            if (pasteFieldLine(lines[j])) break
+            extra.push(lines[j].replace(/\s+$/, ''))
+          }
+          value = [value, ...extra].join('\n').trim()
+        }
+        return value
+      }
+      return ''
+    }
+
+    function matchPasteIds(text, pairs) {
+      const hay = String(text || '')
+      return pairs.filter(([, aliases]) => aliases.some((alias) => hay.includes(alias))).map(([id]) => id)
+    }
+
+    function parseLeadPaste(raw) {
+      const text = pastePlain(raw)
+      const email = (labeledPasteValue(text, ['邮箱地址']) || (text.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i) || [])[0] || '').trim().toLowerCase()
+      let contact = labeledPasteValue(text, ['联系方式', '联系电话'])
+      if (/^@[\w\d_]{3,}$/.test(contact)) contact = `Telegram: ${contact}`
+      const productText = labeledPasteValue(text, ['意向产品', '使用场景', '服务需求'])
+      const products = matchPasteIds(productText, [
+        ['iptv', ['全球体育频道', '体育频道', 'IPTV', 'iptv']],
+        ['obs_streaming', ['OBS', '直播流机器人']],
+        ['website_app', ['赛事直播', '网站/APP', '网站/App', 'Streams', 'RTMP', '直播线路', '接入赛事']]
+      ])
+      const sportText = labeledPasteValue(text, ['关注的体育项目', '感兴趣的体育项目'])
+      const sports = /按频道/.test(sportText) ? [] : matchPasteIds(sportText, [
+        ['football', ['足球']], ['basketball', ['篮球']], ['cricket', ['板球']], ['tennis', ['网球']],
+        ['baseball', ['棒球']], ['hockey', ['冰球']], ['american_football', ['美式橄榄球']],
+        ['rugby', ['英式橄榄球']], ['esports', ['电竞']], ['combat_wrestling', ['格斗', '摔跤']],
+        ['motorsport', ['赛车', 'F1']], ['golf', ['高尔夫']], ['snooker', ['斯诺克', '桌球']]
+      ])
+      const regionText = labeledPasteValue(text, ['目标观众主要所在地'])
+      const regions = matchPasteIds(regionText, [
+        ['SEA', ['东南亚']], ['CN', ['中国大陆']], ['HMT', ['港澳台', '台湾', '台灣', '香港', '澳门']],
+        ['JP_KR', ['日韩']], ['RU', ['俄罗斯']], ['EU_UK', ['欧洲/英国', '欧洲', '英国']],
+        ['NA', ['北美']], ['LATAM', ['拉美']], ['SA_ME', ['南亚/中东', '南亚', '中东']],
+        ['AU_NZ', ['澳新/非洲', '澳新', '非洲']]
+      ])
+      const requirementsRaw = labeledPasteValue(text, ['补充需求说明', '详细需求说明', '特殊需求'], true)
+      const requirements = /^(暂无详细说明|无|没有)$/.test(requirementsRaw) ? '' : requirementsRaw
+      if (!regions.length && /台湾|台灣|香港|澳门|澳門/.test(`${regionText}\n${requirements}`)) regions.push('HMT')
+      const stageText = labeledPasteValue(text, ['项目阶段'])
+      let stage = ''
+      if (/已上线/.test(stageText)) stage = 'live_traffic'
+      else if (/开发收尾|2\s*[–-]\s*4\s*周/.test(stageText)) stage = 'ready_soon'
+      else if (/研发进行中|1\s*[–-]\s*3\s*个?月/.test(stageText)) stage = 'in_development'
+      else if (/立项筹备|提前调研/.test(stageText)) stage = 'evaluating'
+      else if (/已上线|已上線/.test(requirements)) stage = 'live_traffic'
+      const platform = labeledPasteValue(text, ['网站网址', '工作室名称', '平台信息', '现有产品链接'])
+      const langText = `${labeledPasteValue(text, ['语言'])} ${labeledPasteValue(text, ['当前站点语言'])} ${requirements}`
+      let locale = 'zh'
+      if (/繁体|繁體|台湾|台灣/.test(langText)) locale = 'zh-TW'
+      else if (/英语|英語|英文|English|美式英语|英式英语/i.test(labeledPasteValue(text, ['语言']) || labeledPasteValue(text, ['当前站点语言']))) locale = 'en'
+      else if (/简体|简体中文|中文/.test(labeledPasteValue(text, ['语言']))) locale = 'zh'
+      const brand = ((text.match(/新客户咨询\s*[-–]\s*([A-Za-z0-9]+)/) || text.match(/高价值客户咨询\s*[-–]\s*([A-Za-z0-9]+)/) || [])[1] || '')
+      const brandSite = {
+        SportLiveAPI: 'sportliveapi.com',
+        SportStreamHD: 'sportstreamhd.com',
+        MultiSportsAPI: 'multisportsapi.com'
+      }[brand] || ''
+      const sourceBlock = (text.split('用户来源分析')[1] || '').split('咨询时间')[0] || text
+      let sourceChannel = 'direct'
+      if (/ChatGPT|OpenAI/i.test(sourceBlock)) sourceChannel = 'chatgpt'
+      else if (/付费广告|cpc|ppc/i.test(sourceBlock)) sourceChannel = 'paid_ad'
+      else if (/自然搜索|organic/i.test(sourceBlock)) sourceChannel = 'organic_search'
+      else if (/网站引荐|外部引荐|社交媒体引荐/.test(sourceBlock)) sourceChannel = 'web_referral'
+      else if (/直接访问/.test(sourceBlock)) sourceChannel = 'direct'
+      const websiteLike = Boolean(brandSite || /用户来源分析|新客户咨询|高价值客户咨询/.test(text))
+      return {
+        email, contact, products, sports, regions, stage, locale, platform, requirements,
+        sourceCategory: websiteLike ? 'website' : '',
+        sourceSite: brandSite,
+        sourceChannel: websiteLike ? sourceChannel : ''
+      }
+    }
+
+    function snapshotAddForm() {
+      return {
+        paste: document.getElementById('mPaste')?.value || addPasteText,
+        email: document.getElementById('mEmail')?.value || '',
+        contact: document.getElementById('mContact')?.value || '',
+        platform: document.getElementById('mPlatform')?.value || '',
+        sourceNote: document.getElementById('mSourceNote')?.value || '',
+        sourceSite: document.getElementById('mSourceSite')?.value || '',
+        req: document.getElementById('mReq')?.value || '',
+        stage: document.getElementById('mStage')?.value || '',
+        locale: document.getElementById('mLocale')?.value || '',
+        owner: document.getElementById('mOwner')?.value || '',
+        products: [...document.querySelectorAll('input[name="mProduct"]:checked')].map((el) => el.value),
+        sports: [...document.querySelectorAll('input[name="mSport"]:checked')].map((el) => el.value),
+        regions: [...document.querySelectorAll('input[name="mRegion"]:checked')].map((el) => el.value)
+      }
+    }
+
+    function restoreAddForm(saved) {
+      if (!saved) return
+      addPasteText = saved.paste || ''
+      if (document.getElementById('mPaste')) document.getElementById('mPaste').value = addPasteText
+      if (document.getElementById('mEmail')) document.getElementById('mEmail').value = saved.email || ''
+      if (document.getElementById('mContact')) document.getElementById('mContact').value = saved.contact || ''
+      if (document.getElementById('mPlatform')) document.getElementById('mPlatform').value = saved.platform || ''
+      if (document.getElementById('mSourceNote')) document.getElementById('mSourceNote').value = saved.sourceNote || ''
+      if (document.getElementById('mSourceSite') && saved.sourceSite) document.getElementById('mSourceSite').value = saved.sourceSite
+      if (document.getElementById('mReq')) document.getElementById('mReq').value = saved.req || ''
+      if (document.getElementById('mStage') && saved.stage) document.getElementById('mStage').value = saved.stage
+      if (document.getElementById('mLocale') && saved.locale) document.getElementById('mLocale').value = saved.locale
+      if (document.getElementById('mOwner') && saved.owner) document.getElementById('mOwner').value = saved.owner
+      document.querySelectorAll('input[name="mProduct"]').forEach((el) => { el.checked = (saved.products || []).includes(el.value) })
+      document.querySelectorAll('input[name="mSport"]').forEach((el) => { el.checked = (saved.sports || []).includes(el.value) })
+      document.querySelectorAll('input[name="mRegion"]').forEach((el) => { el.checked = (saved.regions || []).includes(el.value) })
+    }
+
+    function fillAddFormFromPaste(raw) {
+      const text = String(raw || '').trim()
+      addPasteText = text
+      if (!text) {
+        notice = '请先粘贴飞书里的客户咨询。'
+        render()
+        restoreAddForm({ paste: '' })
+        return
+      }
+      const parsed = parseLeadPaste(text)
+      if (parsed.sourceCategory === 'website') {
+        addSourceCat = 'website'
+        if (parsed.sourceChannel) addSourceChannel = parsed.sourceChannel
+      }
+      notice = parsed.email
+        ? '已填入表单，请核对后点建卡。'
+        : '已尽量填入，但没识别到邮箱，请补上后再建卡。'
+      render()
+      restoreAddForm({
+        paste: text,
+        email: parsed.email,
+        contact: parsed.contact,
+        platform: parsed.platform,
+        sourceNote: '',
+        sourceSite: parsed.sourceSite || 'sportliveapi.com',
+        req: parsed.requirements,
+        stage: parsed.stage,
+        locale: parsed.locale,
+        owner: parsed.sourceSite === 'sportstreamhd.com'
+          ? (sales.find((email) => email.startsWith('bibby@')) || '')
+          : '',
+        products: parsed.products,
+        sports: parsed.sports,
+        regions: parsed.regions
+      })
+    }
+
+    async function fillAddFormFromClipboard() {
+      try {
+        const text = await navigator.clipboard.readText()
+        fillAddFormFromPaste(text)
+      } catch {
+        notice = '浏览器不让直接读剪贴板。请把飞书内容贴到上面的框里，再点填入表单。'
+        const saved = snapshotAddForm()
+        render()
+        restoreAddForm(saved)
+      }
+    }
+
     function addPage() {
       const webSub = addSourceCat === 'website'
         ? `<div class="sub-box">
@@ -1026,6 +1282,14 @@
         <div class="content">
           <div class="block form">
             <p class="meta">官网新提交的线索会自动建卡并识别网站与访问渠道；这里用于手动录入转介绍、社交圈、Telegram 频道、邮件群发等来源的线索。</p>
+            <div class="paste-box">
+              <label class="field-label" for="mPaste" style="margin-top:0">粘贴飞书线索</label>
+              <textarea id="mPaste" placeholder="把飞书里的整段客户咨询复制过来。只会填入下面的表单，不会直接建卡。">${esc(addPasteText)}</textarea>
+              <div class="paste-actions">
+                <button type="button" class="btn primary" id="pasteClipboard">从剪贴板填入</button>
+                <button type="button" class="btn" id="pasteFill">填入表单</button>
+              </div>
+            </div>
             <label class="field-label">线索来源</label>
             <div class="pill-group">
               ${Object.entries(SOURCE_CAT).map(([val, label]) =>
@@ -1110,6 +1374,8 @@
       if (!response.ok) {
         notice = data.error === 'lost_reason'
           ? '成交状态为“未成交”时，请先点选一个未成交原因。'
+          : data.error === 'note_required'
+            ? '选择“客户有其他需求”时，请先记一笔再保存。'
           : data.error === 'source_locked'
             ? '线索来源已确定，不能修改。'
             : '没保存上。'
@@ -1126,6 +1392,23 @@
 
     document.body.addEventListener('click', async (event) => {
       if (event.target.closest('aside a')) return
+
+      const copyContact = event.target.closest('[data-copy-contact]')
+      if (copyContact) {
+        event.preventDefault()
+        event.stopPropagation()
+        const copied = await copyText(copyContact.dataset.copyContact || '')
+        notice = copied ? '联系方式已复制。' : '复制失败，请手动选择文字。'
+        const statusEl = document.getElementById('detailStatus')
+        if (statusEl) statusEl.textContent = notice
+        else copyContact.textContent = notice === '联系方式已复制。' ? '已复制' : '复制失败'
+        return
+      }
+
+      if (event.target.closest('a.contact-link')) {
+        event.stopPropagation()
+        return
+      }
 
       const back = event.target.closest('[data-back]')
       if (back) {
@@ -1235,20 +1518,20 @@
       // 新建页：来源分类 / 官网渠道切换
       const addSrcCat = event.target.closest('[data-add-srccat]')
       if (addSrcCat) {
+        const saved = snapshotAddForm()
         addSourceCat = addSrcCat.dataset.addSrccat
-        const saved = {
-          email: document.getElementById('mEmail')?.value || '',
-          contact: document.getElementById('mContact')?.value || '',
-          platform: document.getElementById('mPlatform')?.value || '',
-          sourceNote: document.getElementById('mSourceNote')?.value || '',
-          req: document.getElementById('mReq')?.value || ''
-        }
         render()
-        if (document.getElementById('mEmail')) document.getElementById('mEmail').value = saved.email
-        if (document.getElementById('mContact')) document.getElementById('mContact').value = saved.contact
-        if (document.getElementById('mPlatform')) document.getElementById('mPlatform').value = saved.platform
-        if (document.getElementById('mSourceNote')) document.getElementById('mSourceNote').value = saved.sourceNote
-        if (document.getElementById('mReq')) document.getElementById('mReq').value = saved.req
+        restoreAddForm(saved)
+        return
+      }
+
+      if (event.target.id === 'pasteFill') {
+        fillAddFormFromPaste(document.getElementById('mPaste')?.value || '')
+        return
+      }
+
+      if (event.target.id === 'pasteClipboard') {
+        fillAddFormFromClipboard()
         return
       }
 
@@ -1363,8 +1646,15 @@
           if (statusEl) statusEl.textContent = notice
           return
         }
-        const changes = diffDraft(lead, draft)
         const pendingNote = noteValue.trim()
+        if (draft.lostReason === '客户有其他需求' && lead.lostReason !== '客户有其他需求' && !pendingNote) {
+          notice = '选择“客户有其他需求”时，请先在下方记一笔，写明客户要什么。'
+          const statusEl = document.getElementById('detailStatus')
+          if (statusEl) statusEl.textContent = notice
+          document.getElementById('note')?.focus()
+          return
+        }
+        const changes = diffDraft(lead, draft)
         if (pendingNote) changes.note = pendingNote
         if (!Object.keys(changes).length) return
         event.target.disabled = true
@@ -1443,6 +1733,7 @@
           render()
           return
         }
+        addPasteText = ''
         await load()
         openId = data.lead.id
         draft = makeDraft(data.lead)
@@ -1454,7 +1745,16 @@
       }
     })
 
+    document.body.addEventListener('paste', (event) => {
+      if (event.target.id !== 'mPaste') return
+      setTimeout(() => fillAddFormFromPaste(event.target.value), 0)
+    })
+
     document.body.addEventListener('input', (event) => {
+      if (event.target.id === 'mPaste') {
+        addPasteText = event.target.value
+        return
+      }
       if (event.target.dataset.filter === 'q') {
         filters.q = event.target.value
         const rows = sortLeads(leads.filter((lead) => matchLead(lead, filters)))
@@ -1480,7 +1780,7 @@
                 <tr data-open="${esc(lead.id)}" data-from="customers" role="link" tabindex="0" aria-label="${esc(lead.email)}">
                   <td class="who-cell">
                     <div class="who">${esc(lead.email)}</div>
-                    <div class="sub">${esc(lead.platform || lead.contact || lead.id)}</div>
+                    <div class="sub">${lead.contact ? contactHtml(lead.contact) : esc(lead.platform || lead.id)}</div>
                   </td>
                   <td class="src-cell">${sourceCell(lead)}</td>
                   <td class="prod-cell">${esc(names(PRODUCT, lead.products))}</td>
