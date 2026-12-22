@@ -817,13 +817,9 @@ export function createManualLead(input: IncomingLeadInput) {
   })
 }
 
-export async function guardLeadMail(leadId: unknown, kind: 'quote' | 'details') {
+export async function guardLeadMail(leadId: unknown, _kind: 'quote' | 'details') {
   if (leadId == null || leadId === '') return null
   if (typeof leadId !== 'string' || !ID_RE.test(leadId)) return 'invalid_lead'
-  const lead = await getCrmLead(leadId)
-  if (!lead) return null
-  if (kind === 'quote' && lead.grade !== 'A') return 'grade_blocked'
-  if (kind === 'details' && lead.grade === 'C') return 'grade_blocked'
   return null
 }
 

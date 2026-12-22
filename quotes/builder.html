@@ -612,8 +612,6 @@
         const data = await response.json()
         sendStatus.textContent = data.sent
           ? `已用 ${from} 向 ${to} 发送核实站点邮件`
-          : data.error === 'grade_blocked'
-            ? '这类线索先不发这封邮件'
           : data.error === 'missing_smtp'
             ? 'Elon 邮箱的发信账号还没配好'
             : data.error === 'sender_mismatch'
@@ -655,8 +653,6 @@
         const data = await response.json()
         sendStatus.textContent = data.sent
           ? `已用 ${from} 发给 ${to}（附件 ${data.filename} · 文档 ${data.docsUrl}）`
-          : data.error === 'grade_blocked'
-            ? '这类线索先不发报价单'
           : data.error === 'missing_smtp'
             ? 'Elon 邮箱的发信账号还没配好'
             : data.error === 'sender_mismatch'
@@ -706,20 +702,11 @@
         document.querySelectorAll('input[name="sport"]').forEach((el) => { el.checked = sports.has(el.value) })
         const seats = { '1': 1, '2-5': 3, '6-15': 8, '15+': 15 }[lead.streamerType]
         if (seats) document.getElementById('seats').value = String(seats)
-        if (lead.grade === 'C') {
-          document.getElementById('send').hidden = true
-          document.getElementById('askDetails').hidden = true
-          sendStatus.textContent = 'C 类先等对方回复确认信。'
-        } else if (lead.grade !== 'A') {
-          document.getElementById('send').hidden = true
-          sendStatus.textContent = new URLSearchParams(location.search).get('action') === 'verify'
-            ? '客户邮箱、联系方式和语言已带入。这类线索先不发报价，确认后点击「请客户核实站点」。'
-            : '这类线索先不发报价单。右边可以看价格，发出去要等升成 A 类。'
-        } else if (new URLSearchParams(location.search).get('action') === 'verify') {
-          sendStatus.textContent = '客户邮箱、联系方式和语言已带入。确认后点击「请客户核实站点」。'
-        } else {
-          sendStatus.textContent = '客户邮箱、联系方式和语言已带入。确认报价内容后点击「发送报价」。'
-        }
+        document.getElementById('send').hidden = false
+        document.getElementById('askDetails').hidden = false
+        sendStatus.textContent = new URLSearchParams(location.search).get('action') === 'verify'
+          ? '客户邮箱、联系方式和语言已带入。确认后点击「请客户核实站点」，也可以直接发送报价。'
+          : '客户邮箱、联系方式和语言已带入。确认报价内容后点击「发送报价」。'
       } catch {
         sendStatus.textContent = '这条线索没读到，报价单仍可手动填写。'
       }

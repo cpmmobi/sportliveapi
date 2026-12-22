@@ -848,17 +848,9 @@
       const hours = lead.grade === 'A' && lead.dealState === 'pending' && !inWorkHours()
         ? '<p class="hint">现在不在新加坡时间 10:30–20:30。A 类待联系线索建议到工作时间再破冰。</p>'
         : ''
-      const quoteBtn = lead.grade === 'A'
-        ? `<a class="btn primary" id="openQuote" href="/private/quote?lead=${encodeURIComponent(lead.id)}" target="_blank" rel="noopener">${lead.quoteState === 'quoted' ? '再次发送报价' : '发送报价'}</a>`
-        : ''
-      const detailsBtn = lead.grade !== 'C'
-        ? `<a class="btn" id="askDetails" href="/private/quote?lead=${encodeURIComponent(lead.id)}&action=verify" target="_blank" rel="noopener">请客户核实站点</a>`
-        : ''
-      const gradeHint = lead.grade === 'C'
-        ? '<p class="hint">C 类先等对方回复确认信。这张卡上不发报价，也不发核实站点邮件。</p>'
-        : lead.grade === 'B'
-          ? '<p class="hint">B 类不发报价单。把左侧破冰话术里的起步价和两个问题发给对方即可。点「请客户核实站点」会新开报价页，带入客户邮箱、联系方式和语言，确认后再发送。</p>'
-          : '<p class="hint">点「发送报价」或「请客户核实站点」会新开报价页，带入客户邮箱、联系方式和语言，确认后再发送。</p>'
+      const quoteBtn = `<a class="btn primary" id="openQuote" href="/private/quote?lead=${encodeURIComponent(lead.id)}" target="_blank" rel="noopener">${lead.quoteState === 'quoted' ? '再次发送报价' : '发送报价'}</a>`
+      const detailsBtn = `<a class="btn" id="askDetails" href="/private/quote?lead=${encodeURIComponent(lead.id)}&action=verify" target="_blank" rel="noopener">请客户核实站点</a>`
+      const gradeHint = '<p class="hint">点「发送报价」或「请客户核实站点」会新开报价页，带入客户邮箱、联系方式和语言，确认后再发送。</p>'
       const lostBox = d.dealState === 'lost'
         ? `<div class="sub-box">
             <p>未成交原因（必选）</p>
